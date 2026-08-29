@@ -1,0 +1,2882 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RelayLint finds semantic drift in agent handoffs before the next agent acts.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23152033'/%3E%3Crect x='5' y='13' width='7' height='7' fill='%23315cff'/%3E%3Crect x='20' y='13' width='7' height='7' fill='%23f06a32'/%3E%3Cpath d='M12 16.5h8' stroke='white'/%3E%3C/svg%3E">
+  <title>RelayLint — Unit tests for agent handoffs</title>
+  <style>
+    @font-face {
+      font-family: "Instrument Sans";
+      src: local("Instrument Sans Variable"), local("Instrument Sans");
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "IBM Plex Mono";
+      src: local("IBM Plex Mono");
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+    }
+
+    :root {
+      --manifest: #f7f8fa;
+      --paper: #ffffff;
+      --ink: #152033;
+      --blue: #315cff;
+      --blue-dark: #2046d8;
+      --orange: #f06a32;
+      --orange-soft: #fff0e9;
+      --mint: #b8f2d3;
+      --mint-soft: #eafbf2;
+      --carbon: #8a94a6;
+      --line: #cdd3dc;
+      --line-dark: #9aa4b5;
+      --focus: #0b47ff;
+      --shadow: rgba(21, 32, 51, 0.09);
+      --sans: "Instrument Sans", "Avenir Next", "Segoe UI", Arial, sans-serif;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+      --max: 1480px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html {
+      color-scheme: light;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background: var(--manifest);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    button,
+    textarea,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    button,
+    a,
+    textarea,
+    input {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    ::selection {
+      color: var(--paper);
+      background: var(--blue);
+    }
+
+    .skip-link {
+      position: fixed;
+      z-index: 100;
+      top: 12px;
+      left: 12px;
+      padding: 10px 14px;
+      color: var(--paper);
+      background: var(--ink);
+      transform: translateY(-180%);
+      opacity: 0;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .shell {
+      width: min(100% - 48px, var(--max));
+      margin-inline: auto;
+    }
+
+    .masthead {
+      border-bottom: 1px solid var(--ink);
+      background: var(--manifest);
+    }
+
+    .masthead-inner {
+      min-height: 72px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 35px;
+      height: 12px;
+      flex: 0 0 auto;
+    }
+
+    .brand-mark::before,
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      width: 7px;
+      height: 7px;
+      background: var(--blue);
+    }
+
+    .brand-mark::before {
+      left: 0;
+    }
+
+    .brand-mark::after {
+      right: 0;
+      background: var(--orange);
+    }
+
+    .brand-mark span {
+      position: absolute;
+      top: 6px;
+      left: 7px;
+      width: 21px;
+      height: 1px;
+      background: var(--ink);
+    }
+
+    .masthead-context {
+      padding-left: 24px;
+      border-left: 1px solid var(--line);
+      color: #4e5a6d;
+      font-size: 13px;
+      letter-spacing: 0.01em;
+    }
+
+    .runtime-cluster {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .runtime-badge {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--line-dark);
+      color: #4e5a6d;
+      background: var(--paper);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.035em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .runtime-badge::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--carbon);
+    }
+
+    .runtime-badge.is-live {
+      border-color: #64a980;
+      color: #17633b;
+      background: var(--mint-soft);
+    }
+
+    .runtime-badge.is-live::before {
+      background: #2d9a59;
+    }
+
+    .runtime-badge.is-fixture {
+      border-color: var(--orange);
+      color: #8a3515;
+      background: var(--orange-soft);
+    }
+
+    .runtime-badge.is-fixture::before,
+    .runtime-badge.is-offline::before {
+      background: var(--orange);
+    }
+
+    .runtime-badge.is-offline {
+      border-color: var(--orange);
+      color: #8a3515;
+    }
+
+    .runtime-badge.is-checking::before {
+      animation: status-pulse 1.2s steps(2, end) infinite;
+    }
+
+    .icon-button {
+      min-width: 34px;
+      min-height: 34px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--line-dark);
+      color: var(--ink);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .icon-button:hover {
+      border-color: var(--ink);
+      background: var(--paper);
+    }
+
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.6fr);
+      gap: 72px;
+      align-items: end;
+      padding-block: 52px 40px;
+    }
+
+    .eyebrow,
+    .micro-label {
+      margin: 0;
+      color: #566174;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      line-height: 1.25;
+      text-transform: uppercase;
+    }
+
+    .intro h1 {
+      max-width: 850px;
+      margin: 12px 0 0;
+      font-size: clamp(42px, 5.5vw, 78px);
+      font-weight: 590;
+      letter-spacing: -0.055em;
+      line-height: 0.96;
+      text-wrap: balance;
+    }
+
+    .intro h1 .lost-word {
+      position: relative;
+      display: inline-block;
+      color: var(--orange);
+    }
+
+    .intro h1 .lost-word::after {
+      content: "";
+      position: absolute;
+      left: 4%;
+      right: -2%;
+      bottom: -7px;
+      height: 5px;
+      background: var(--orange);
+      transform: rotate(-1deg);
+    }
+
+    .intro-copy {
+      max-width: 490px;
+      margin: 0;
+      padding-left: 18px;
+      border-left: 3px solid var(--blue);
+      color: #485467;
+      font-size: 16px;
+    }
+
+    .intro-copy strong {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(360px, 0.82fr) minmax(0, 1.58fr);
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      box-shadow: 0 18px 50px var(--shadow);
+    }
+
+    .composer {
+      min-width: 0;
+      border-right: 1px solid var(--ink);
+      background: #fbfcfd;
+    }
+
+    .fixture-strip {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #eef1f5;
+    }
+
+    .fixture-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #465165;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.065em;
+      line-height: 1.3;
+      text-transform: uppercase;
+    }
+
+    .fixture-label::before {
+      content: "Fixture";
+      padding: 2px 5px;
+      color: var(--paper);
+      background: var(--ink);
+      letter-spacing: 0.08em;
+    }
+
+    .fixture-label.is-edited::before {
+      content: "Edited";
+      background: var(--orange);
+    }
+
+    .text-button {
+      padding: 3px 0;
+      border: 0;
+      border-bottom: 1px solid currentColor;
+      color: #485467;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .text-button:hover {
+      color: var(--blue-dark);
+    }
+
+    .input-block {
+      margin: 0;
+      padding: 22px 20px 24px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .input-block:last-of-type {
+      border-bottom: 0;
+    }
+
+    .input-heading {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .input-index {
+      color: var(--blue);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .input-heading label {
+      font-size: 16px;
+      font-weight: 680;
+      letter-spacing: -0.015em;
+    }
+
+    .input-hint {
+      color: var(--carbon);
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    textarea,
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line-dark);
+      border-radius: 0;
+      color: var(--ink);
+      background: var(--paper);
+      caret-color: var(--blue);
+    }
+
+    textarea {
+      min-height: 248px;
+      display: block;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    #candidateHandoff {
+      min-height: 164px;
+    }
+
+    textarea:hover,
+    input[type="text"]:hover {
+      border-color: #68758a;
+    }
+
+    textarea:focus,
+    input[type="text"]:focus {
+      border-color: var(--blue);
+    }
+
+    .field-note {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 9px 0 0 38px;
+      color: #68758a;
+      font-size: 11px;
+    }
+
+    .char-count {
+      flex: 0 0 auto;
+      font-family: var(--mono);
+    }
+
+    .composer-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      padding: 16px 20px;
+      border-top: 1px solid var(--ink);
+      background: rgba(247, 248, 250, 0.96);
+    }
+
+    .primary-button,
+    .secondary-button,
+    .repair-button {
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border: 1px solid var(--ink);
+      border-radius: 0;
+      font-weight: 680;
+      line-height: 1.15;
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+    }
+
+    .primary-button {
+      width: 100%;
+      color: var(--paper);
+      background: var(--ink);
+      box-shadow: 5px 5px 0 var(--blue);
+    }
+
+    .primary-button:hover:not(:disabled),
+    .repair-button:hover:not(:disabled) {
+      transform: translate(-2px, -2px);
+      box-shadow: 7px 7px 0 var(--blue);
+    }
+
+    .primary-button:active:not(:disabled),
+    .repair-button:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--blue);
+    }
+
+    .secondary-button {
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    .secondary-button:hover:not(:disabled) {
+      color: var(--blue-dark);
+      border-color: var(--blue);
+      background: #f2f5ff;
+    }
+
+    .repair-button {
+      color: var(--paper);
+      background: var(--ink);
+      box-shadow: 4px 4px 0 var(--blue);
+    }
+
+    button:disabled {
+      color: #6f7989;
+      border-color: var(--line);
+      background: #e7eaf0;
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .button-arrow {
+      font-family: var(--mono);
+      font-size: 16px;
+    }
+
+    .action-note {
+      margin: 11px 0 0;
+      color: #647084;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .receiver {
+      min-width: 0;
+      padding: 0;
+    }
+
+    .route-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 26px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .route-header h2 {
+      margin: 4px 0 0;
+      font-size: 22px;
+      font-weight: 680;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .run-id {
+      max-width: 260px;
+      overflow: hidden;
+      color: #667286;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-route {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: 0;
+      padding: 19px 26px 22px;
+      border-bottom: 1px solid var(--ink);
+      background: #fbfcfd;
+      list-style: none;
+    }
+
+    .stage-route::before {
+      content: "";
+      position: absolute;
+      top: 31px;
+      left: calc(12.5% + 26px);
+      right: calc(12.5% + 26px);
+      height: 1px;
+      background: var(--line-dark);
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      justify-items: center;
+      gap: 7px;
+      color: #68758a;
+      text-align: center;
+    }
+
+    .stage-node {
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line-dark);
+      color: #5d687a;
+      background: #fbfcfd;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .stage-name {
+      font-size: 11px;
+      font-weight: 680;
+      letter-spacing: 0.015em;
+      text-transform: uppercase;
+    }
+
+    .stage-state {
+      font-family: var(--mono);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .stage.is-done .stage-node {
+      color: var(--paper);
+      border-color: var(--blue);
+      background: var(--blue);
+    }
+
+    .stage.is-ready .stage-node {
+      color: var(--ink);
+      border-color: var(--ink);
+      background: var(--mint);
+    }
+
+    .stage.is-active .stage-node {
+      color: var(--paper);
+      border-color: var(--ink);
+      background: var(--ink);
+      animation: stage-tick 1s steps(2, end) infinite;
+    }
+
+    .stage.is-blocked .stage-node {
+      color: var(--paper);
+      border-color: var(--orange);
+      background: var(--orange);
+    }
+
+    .stage.is-stale .stage-node {
+      border-style: dashed;
+    }
+
+    .packet-board {
+      position: relative;
+      min-height: 270px;
+      padding: 24px 26px 26px;
+      overflow: hidden;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .packet-board::before {
+      content: "RELAY / 04";
+      position: absolute;
+      top: 22px;
+      right: 22px;
+      color: #e4e8ee;
+      font-family: var(--mono);
+      font-size: clamp(38px, 6vw, 76px);
+      font-weight: 600;
+      letter-spacing: -0.07em;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .packet-board-head {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .packet-board-head h3 {
+      margin: 4px 0 0;
+      font-size: 17px;
+      font-weight: 680;
+      letter-spacing: -0.02em;
+    }
+
+    .packet-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 12px;
+      color: #647084;
+      font-family: var(--mono);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .legend-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      display: inline-block;
+      background: var(--blue);
+    }
+
+    .legend-dot.is-drift {
+      background: var(--orange);
+    }
+
+    .legend-dot.is-gap {
+      border: 1px dashed var(--orange);
+      background: transparent;
+    }
+
+    .empty-relay {
+      position: relative;
+      z-index: 1;
+      min-height: 158px;
+      display: grid;
+      align-content: center;
+      gap: 16px;
+    }
+
+    .empty-rail {
+      display: grid;
+      grid-template-columns: 14px minmax(80px, 1fr) 14px;
+      align-items: center;
+    }
+
+    .empty-node {
+      width: 14px;
+      height: 14px;
+      border: 1px solid var(--line-dark);
+      background: var(--paper);
+    }
+
+    .empty-line {
+      height: 1px;
+      background: var(--line-dark);
+    }
+
+    .empty-copy {
+      max-width: 460px;
+      margin: 0;
+      color: #5e6a7e;
+      font-size: 13px;
+    }
+
+    .empty-copy strong {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .packet-field {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 11px;
+    }
+
+    .packet-column-labels,
+    .packet-row {
+      display: grid;
+      grid-template-columns: minmax(96px, 144px) minmax(56px, 1fr) minmax(92px, 132px);
+      gap: 12px;
+      align-items: center;
+    }
+
+    .packet-column-labels {
+      margin-bottom: 2px;
+      color: #6d788a;
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .packet-column-labels span:nth-child(2) {
+      text-align: center;
+    }
+
+    .packet-column-labels span:last-child {
+      text-align: right;
+    }
+
+    .packet-chip {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border: 1px solid var(--blue);
+      color: var(--blue-dark);
+      background: #eef2ff;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-transform: uppercase;
+    }
+
+    .packet-chip .packet-code {
+      color: var(--ink);
+    }
+
+    .packet-chip.receiver-chip {
+      justify-content: flex-end;
+      text-align: right;
+    }
+
+    .packet-row.state-dropped .receiver-chip {
+      border-style: dashed;
+      border-color: var(--orange);
+      color: #9a3e1b;
+      background: var(--paper);
+    }
+
+    .packet-row.state-mutated .receiver-chip,
+    .packet-row.state-invented .receiver-chip {
+      border-color: var(--orange);
+      color: #873616;
+      background: var(--orange-soft);
+      transform: translateY(4px);
+    }
+
+    .packet-row.state-invented .source-chip {
+      border-style: dashed;
+      border-color: var(--carbon);
+      color: #6a7486;
+      background: var(--paper);
+    }
+
+    .packet-path {
+      position: relative;
+      height: 22px;
+    }
+
+    .packet-path::before {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: var(--line-dark);
+    }
+
+    .packet-fill {
+      --reach: 100%;
+      position: absolute;
+      top: 9px;
+      left: 0;
+      width: var(--reach);
+      height: 3px;
+      background: var(--blue);
+      transform-origin: left center;
+    }
+
+    .packet-marker {
+      position: absolute;
+      top: -3px;
+      right: -4px;
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--paper);
+      background: var(--blue);
+      box-shadow: 0 0 0 1px var(--blue);
+    }
+
+    .packet-row.state-dropped .packet-fill {
+      --reach: 54%;
+    }
+
+    .packet-row.state-dropped .packet-path::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 59%;
+      right: 0;
+      border-top: 1px dashed var(--orange);
+    }
+
+    .packet-row.state-dropped .packet-marker {
+      background: var(--orange);
+      box-shadow: 0 0 0 1px var(--orange);
+    }
+
+    .packet-row.state-mutated .packet-fill {
+      --reach: 84%;
+      top: 12px;
+      background: var(--orange);
+      transform: rotate(1.5deg);
+    }
+
+    .packet-row.state-mutated .packet-marker,
+    .packet-row.state-invented .packet-marker {
+      background: var(--orange);
+      box-shadow: 0 0 0 1px var(--orange);
+      transform: rotate(45deg);
+    }
+
+    .packet-row.state-invented .packet-fill {
+      --reach: 48%;
+      left: 52%;
+      background: var(--orange);
+    }
+
+    .packet-board.is-revealing .packet-fill {
+      animation: packet-travel 720ms cubic-bezier(0.65, 0, 0.25, 1) both;
+      animation-delay: var(--delay, 0ms);
+    }
+
+    .packet-board.is-revealing .receiver-chip {
+      animation: receiver-arrive 280ms ease-out both;
+      animation-delay: calc(var(--delay, 0ms) + 560ms);
+    }
+
+    .packet-board.is-testing .empty-node:first-child {
+      border-color: var(--blue);
+      background: var(--blue);
+    }
+
+    .packet-board.is-testing .empty-line {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .packet-board.is-testing .empty-line::after {
+      content: "";
+      position: absolute;
+      inset: -2px auto -2px 0;
+      width: 20%;
+      background: var(--blue);
+      animation: probe-line 1.15s cubic-bezier(0.65, 0, 0.25, 1) infinite;
+    }
+
+    .result-area[hidden],
+    .clarification[hidden],
+    .error-panel[hidden],
+    .stale-banner[hidden] {
+      display: none;
+    }
+
+    .stale-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 13px 26px;
+      border-bottom: 1px solid var(--orange);
+      color: #7c3216;
+      background: var(--orange-soft);
+      font-size: 12px;
+    }
+
+    .stale-banner strong {
+      display: block;
+      margin-bottom: 2px;
+      color: #65260f;
+    }
+
+    .verdict-banner {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      padding: 22px 26px;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .verdict-stamp {
+      min-width: 84px;
+      padding: 8px 10px;
+      border: 2px solid var(--ink);
+      color: var(--ink);
+      background: var(--paper);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-align: center;
+      text-transform: uppercase;
+      transform: rotate(-1deg);
+    }
+
+    .verdict-banner.is-hold .verdict-stamp,
+    .verdict-banner.is-needs-clarification .verdict-stamp {
+      border-color: var(--orange);
+      color: #8a3515;
+      background: var(--orange-soft);
+    }
+
+    .verdict-banner.is-pass .verdict-stamp {
+      border-color: #2b8150;
+      color: #17633b;
+      background: var(--mint);
+    }
+
+    .verdict-copy h3 {
+      margin: 0 0 5px;
+      font-size: 22px;
+      font-weight: 680;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .verdict-copy p {
+      max-width: 700px;
+      margin: 0;
+      color: #556175;
+      font-size: 13px;
+    }
+
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .evidence-section {
+      min-width: 0;
+      padding: 24px 26px 26px;
+    }
+
+    .evidence-section + .evidence-section {
+      border-left: 1px solid var(--ink);
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 17px;
+    }
+
+    .section-heading h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 680;
+      letter-spacing: -0.02em;
+    }
+
+    .section-count {
+      color: #6c7789;
+      font-family: var(--mono);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .clause-list,
+    .receiver-list,
+    .drift-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .clause-item {
+      display: grid;
+      grid-template-columns: 53px minmax(0, 1fr);
+      gap: 10px;
+      padding: 13px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .clause-item:first-child,
+    .receiver-list li:first-child {
+      border-top-color: var(--ink);
+    }
+
+    .clause-id {
+      padding-top: 1px;
+      color: var(--blue-dark);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .clause-kind {
+      display: inline-block;
+      margin-bottom: 5px;
+      color: #657084;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+    }
+
+    .clause-normalized {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.4;
+    }
+
+    .source-quote {
+      margin: 7px 0 0;
+      padding-left: 10px;
+      border-left: 2px solid var(--line-dark);
+      color: #5d687b;
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.5;
+    }
+
+    .citation-check {
+      display: block;
+      margin-top: 6px;
+      color: #267248;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.035em;
+      text-transform: uppercase;
+    }
+
+    .citation-check.is-invalid {
+      color: #a13d18;
+    }
+
+    .severity {
+      display: inline-flex;
+      align-items: center;
+      min-height: 18px;
+      margin-top: 7px;
+      padding: 2px 5px;
+      border: 1px solid var(--line-dark);
+      color: #596477;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .severity.is-critical,
+    .severity.is-high {
+      border-color: var(--orange);
+      color: #873616;
+      background: var(--orange-soft);
+    }
+
+    .receiver-list {
+      counter-reset: plan;
+    }
+
+    .receiver-list li {
+      position: relative;
+      padding: 13px 0 13px 36px;
+      border-top: 1px solid var(--line);
+      color: #303d51;
+      font-size: 12px;
+    }
+
+    .receiver-list li::before {
+      counter-increment: plan;
+      content: counter(plan, decimal-leading-zero);
+      position: absolute;
+      top: 14px;
+      left: 0;
+      color: var(--carbon);
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .receiver-objective {
+      margin: 0 0 12px;
+      padding: 11px 12px;
+      border-left: 3px solid var(--blue);
+      color: #334055;
+      background: #f2f5ff;
+      font-size: 12px;
+    }
+
+    .readback-notes {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .readback-note {
+      margin: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      color: #556175;
+      font-size: 10px;
+    }
+
+    .readback-note strong {
+      margin-right: 5px;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .readback-note.is-approval {
+      border-color: #71b78d;
+      color: #195f3b;
+      background: var(--mint-soft);
+    }
+
+    .plan-comparison {
+      display: grid;
+      gap: 18px;
+    }
+
+    .plan-label {
+      display: block;
+      margin-bottom: 7px;
+      color: #657084;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .plan-after {
+      padding: 12px 14px 2px;
+      border-left: 3px solid #3e9a62;
+      background: var(--mint-soft);
+    }
+
+    .drift-section {
+      padding: 24px 26px 26px;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .drift-item {
+      display: grid;
+      grid-template-columns: minmax(122px, 0.34fr) minmax(0, 1fr);
+      gap: 20px;
+      padding: 15px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .drift-item:first-child {
+      border-top-color: var(--ink);
+    }
+
+    .drift-meta {
+      display: flex;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .drift-kind {
+      min-width: 70px;
+      padding: 4px 6px;
+      color: var(--paper);
+      background: var(--orange);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .drift-clause {
+      padding: 3px 5px;
+      border: 1px solid var(--line-dark);
+      color: #596477;
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+    }
+
+    .drift-reason {
+      margin: 0;
+      color: #2e3a4e;
+      font-size: 13px;
+    }
+
+    .drift-evidence {
+      margin: 8px 0 0;
+      color: #667286;
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.5;
+    }
+
+    .clean-state {
+      padding: 16px;
+      border: 1px solid #71b78d;
+      color: #195f3b;
+      background: var(--mint-soft);
+      font-size: 13px;
+    }
+
+    .clarification {
+      padding: 24px 26px;
+      border-bottom: 1px solid var(--ink);
+      background: #fffaf7;
+    }
+
+    .clarification-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 0.72fr);
+      gap: 26px;
+      align-items: end;
+    }
+
+    .clarification h3 {
+      margin: 5px 0 8px;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+    }
+
+    .clarifying-question {
+      margin: 0;
+      color: #435064;
+      font-size: 13px;
+    }
+
+    .answer-control label {
+      display: block;
+      margin-bottom: 7px;
+      color: #4f5a6d;
+      font-size: 11px;
+      font-weight: 650;
+    }
+
+    .answer-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    .answer-row input {
+      min-height: 44px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    .answer-row .secondary-button {
+      min-height: 44px;
+      padding-inline: 13px;
+      font-size: 12px;
+    }
+
+    .repair-section {
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 1.28fr);
+      gap: 32px;
+      padding: 26px;
+      border-bottom: 1px solid var(--ink);
+      background: #fbfcfd;
+    }
+
+    .repair-summary h3 {
+      margin: 5px 0 8px;
+      font-size: 22px;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .repair-summary p {
+      margin: 0 0 18px;
+      color: #586477;
+      font-size: 13px;
+    }
+
+    .repair-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .repair-actions .repair-button,
+    .repair-actions .secondary-button {
+      min-height: 44px;
+      font-size: 12px;
+    }
+
+    .repair-output {
+      min-height: 178px;
+      border: 1px solid var(--line-dark);
+      background: var(--paper);
+    }
+
+    .repair-output-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      color: #5c6779;
+      font-family: var(--mono);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .repair-output pre {
+      min-height: 136px;
+      max-height: 360px;
+      margin: 0;
+      padding: 14px;
+      overflow: auto;
+      color: #2f3b4f;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .repair-placeholder {
+      min-height: 136px;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      color: #6c7789;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .error-panel {
+      margin: 18px 26px 26px;
+      padding: 15px 16px;
+      border: 1px solid var(--orange);
+      color: #762e13;
+      background: var(--orange-soft);
+    }
+
+    .error-panel strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .error-panel p {
+      margin: 0;
+      font-size: 12px;
+    }
+
+    .runtime-proof {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+      min-height: 66px;
+      padding: 15px 26px;
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .runtime-proof-title {
+      color: #c5ceda;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .runtime-facts {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      color: #eef2f8;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .runtime-fact {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .runtime-fact dt {
+      color: #9faabd;
+      text-transform: uppercase;
+    }
+
+    .runtime-fact dd {
+      margin: 0;
+      color: var(--paper);
+    }
+
+    .runtime-empty {
+      color: #aeb8c8;
+    }
+
+    .page-note {
+      display: flex;
+      justify-content: space-between;
+      gap: 28px;
+      padding-block: 22px 34px;
+      color: #68758a;
+      font-size: 11px;
+    }
+
+    .page-note p {
+      max-width: 650px;
+      margin: 0;
+    }
+
+    .page-note strong {
+      color: var(--ink);
+    }
+
+    .status-announcer {
+      position: fixed;
+      z-index: 90;
+      right: 18px;
+      bottom: 18px;
+      max-width: min(420px, calc(100vw - 36px));
+      padding: 12px 14px;
+      border: 1px solid var(--ink);
+      color: var(--paper);
+      background: var(--ink);
+      box-shadow: 5px 5px 0 var(--blue);
+      font-size: 12px;
+      transform: translateY(calc(100% + 30px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+
+    .status-announcer.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+
+    @keyframes packet-travel {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    @keyframes receiver-arrive {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes probe-line {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(600%); }
+    }
+
+    @keyframes stage-tick {
+      0%, 40% { background: var(--ink); }
+      41%, 100% { background: var(--blue); }
+    }
+
+    @keyframes status-pulse {
+      0%, 45% { opacity: 0.35; }
+      46%, 100% { opacity: 1; }
+    }
+
+    @media (max-width: 1060px) {
+      .intro {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .intro-copy {
+        max-width: 700px;
+      }
+
+      .workspace {
+        grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.1fr);
+      }
+
+      .evidence-grid,
+      .repair-section {
+        grid-template-columns: 1fr;
+      }
+
+      .evidence-section + .evidence-section {
+        border-top: 1px solid var(--ink);
+        border-left: 0;
+      }
+
+      .clarification-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .runtime-proof {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .runtime-facts {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 790px) {
+      .shell {
+        width: min(100% - 28px, var(--max));
+      }
+
+      .masthead-inner {
+        grid-template-columns: 1fr auto;
+        min-height: 64px;
+        gap: 12px;
+      }
+
+      .masthead-context {
+        display: none;
+      }
+
+      .runtime-badge {
+        max-width: 180px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .intro {
+        padding-block: 38px 30px;
+      }
+
+      .intro h1 {
+        font-size: clamp(42px, 12vw, 64px);
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .composer {
+        border-right: 0;
+        border-bottom: 1px solid var(--ink);
+      }
+
+      .composer-actions {
+        position: static;
+      }
+
+      .stage-route {
+        padding-inline: 18px;
+      }
+
+      .stage-route::before {
+        left: calc(12.5% + 18px);
+        right: calc(12.5% + 18px);
+      }
+
+      .route-header,
+      .packet-board,
+      .verdict-banner,
+      .evidence-section,
+      .drift-section,
+      .clarification,
+      .repair-section {
+        padding-left: 18px;
+        padding-right: 18px;
+      }
+
+      .packet-board::before {
+        right: 16px;
+      }
+
+      .runtime-proof {
+        padding-inline: 18px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .shell {
+        width: min(100% - 20px, var(--max));
+      }
+
+      .brand {
+        font-size: 16px;
+      }
+
+      .brand-mark {
+        width: 30px;
+      }
+
+      .brand-mark span {
+        width: 16px;
+      }
+
+      .runtime-badge {
+        max-width: 142px;
+        font-size: 9px;
+      }
+
+      .intro h1 {
+        font-size: clamp(38px, 12.5vw, 56px);
+      }
+
+      .intro-copy {
+        padding-left: 14px;
+        font-size: 14px;
+      }
+
+      .fixture-strip {
+        align-items: flex-start;
+      }
+
+      .input-block {
+        padding-inline: 14px;
+      }
+
+      .field-note {
+        margin-left: 0;
+      }
+
+      .composer-actions {
+        padding-inline: 14px;
+      }
+
+      .route-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .stage-route {
+        grid-template-columns: 1fr 1fr;
+        gap: 20px 8px;
+      }
+
+      .stage-route::before {
+        display: none;
+      }
+
+      .stage {
+        grid-template-columns: auto minmax(0, 1fr);
+        justify-items: start;
+        gap: 4px 8px;
+        text-align: left;
+      }
+
+      .stage-node {
+        grid-row: span 2;
+      }
+
+      .packet-board-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .packet-legend {
+        justify-content: flex-start;
+      }
+
+      .packet-column-labels,
+      .packet-row {
+        grid-template-columns: 84px minmax(36px, 1fr) 82px;
+        gap: 7px;
+      }
+
+      .packet-chip {
+        min-height: 29px;
+        padding: 5px;
+        font-size: 7px;
+      }
+
+      .packet-chip .packet-code {
+        display: none;
+      }
+
+      .verdict-banner {
+        grid-template-columns: 1fr;
+      }
+
+      .verdict-stamp {
+        justify-self: start;
+      }
+
+      .drift-item {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .answer-row {
+        grid-template-columns: 1fr;
+      }
+
+      .repair-actions {
+        flex-direction: column;
+      }
+
+      .repair-actions button {
+        width: 100%;
+      }
+
+      .page-note {
+        flex-direction: column;
+        gap: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#handoffForm">Skip to handoff inputs</a>
+
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand" aria-label="RelayLint">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>RelayLint</span>
+      </div>
+      <div class="masthead-context">Unit tests for agent handoffs.</div>
+      <div class="runtime-cluster">
+        <span id="healthBadge" class="runtime-badge is-checking" role="status" aria-live="polite">Runtime · checking</span>
+        <button id="retryHealth" class="icon-button" type="button" title="Check runtime again" aria-label="Check runtime again">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="shell intro" aria-labelledby="pageTitle">
+      <div>
+        <p class="eyebrow">Pre-execution semantic lint</p>
+        <h1 id="pageTitle">Catch the sentence your next agent would <span class="lost-word">miss.</span></h1>
+      </div>
+      <p class="intro-copy"><strong>RelayLint blind-reads a proposed handoff before anyone acts.</strong> It recovers the source contract, shows dropped or mutated intent, then writes the smallest repair.</p>
+    </section>
+
+    <section class="shell workspace" aria-label="Handoff test workspace">
+      <form id="handoffForm" class="composer" novalidate>
+        <div class="fixture-strip">
+          <span id="fixtureLabel" class="fixture-label">Sanitized demo input · results are never preloaded</span>
+          <button id="restoreFixture" class="text-button" type="button">Restore fixture</button>
+        </div>
+
+        <fieldset class="input-block">
+          <legend class="visually-hidden">Authoritative source brief</legend>
+          <div class="input-heading">
+            <span class="input-index">A</span>
+            <label for="sourceBrief">What was agreed</label>
+            <span class="input-hint">Source</span>
+          </div>
+          <textarea id="sourceBrief" name="source_brief" required spellcheck="true" aria-describedby="sourceNote"></textarea>
+          <p id="sourceNote" class="field-note"><span>The authoritative task text. Exact quotes anchor the contract.</span><span id="sourceCount" class="char-count">0 chars</span></p>
+        </fieldset>
+
+        <fieldset class="input-block">
+          <legend class="visually-hidden">Candidate handoff</legend>
+          <div class="input-heading">
+            <span class="input-index">B</span>
+            <label for="candidateHandoff">What gets relayed</label>
+            <span class="input-hint">Candidate</span>
+          </div>
+          <textarea id="candidateHandoff" name="candidate_handoff" required spellcheck="true" aria-describedby="handoffNote"></textarea>
+          <p id="handoffNote" class="field-note"><span>The exact message the next agent will receive.</span><span id="handoffCount" class="char-count">0 chars</span></p>
+        </fieldset>
+
+        <div class="composer-actions">
+          <button id="testButton" class="primary-button" type="submit">
+            <span>Test this handoff</span><span class="button-arrow" aria-hidden="true">→</span>
+          </button>
+          <p class="action-note">Sends only these fields to <span style="font-family: var(--mono)">POST /api/lint</span>.</p>
+        </div>
+      </form>
+
+      <section class="receiver" aria-labelledby="receiverTitle">
+        <div class="route-header">
+          <div>
+            <p class="micro-label">Blind receiver trace</p>
+            <h2 id="receiverTitle">What crosses the handoff</h2>
+          </div>
+          <span id="runId" class="run-id">No run yet</span>
+        </div>
+
+        <ol id="stageRoute" class="stage-route" aria-label="Handoff test stages">
+          <li class="stage" data-stage="map">
+            <span class="stage-node">01</span>
+            <span class="stage-name">Map intent</span>
+            <span class="stage-state">Waiting</span>
+          </li>
+          <li class="stage" data-stage="read">
+            <span class="stage-node">02</span>
+            <span class="stage-name">Blind read</span>
+            <span class="stage-state">Waiting</span>
+          </li>
+          <li class="stage" data-stage="drift">
+            <span class="stage-node">03</span>
+            <span class="stage-name">Find drift</span>
+            <span class="stage-state">Waiting</span>
+          </li>
+          <li class="stage" data-stage="repair">
+            <span class="stage-node">04</span>
+            <span class="stage-name">Repair</span>
+            <span class="stage-state">Waiting</span>
+          </li>
+        </ol>
+
+        <section id="packetBoard" class="packet-board" aria-labelledby="packetTitle" aria-busy="false">
+          <div class="packet-board-head">
+            <div>
+              <p class="micro-label">Clause transmission</p>
+              <h3 id="packetTitle">Source → receiver</h3>
+            </div>
+            <div class="packet-legend" aria-label="Packet states">
+              <span class="legend-key"><span class="legend-dot"></span>Intact</span>
+              <span class="legend-key"><span class="legend-dot is-drift"></span>Mutated</span>
+              <span class="legend-key"><span class="legend-dot is-gap"></span>Dropped</span>
+            </div>
+          </div>
+          <div id="emptyRelay" class="empty-relay">
+            <div class="empty-rail" aria-hidden="true"><span class="empty-node"></span><span class="empty-line"></span><span class="empty-node"></span></div>
+            <p id="emptyRelayCopy" class="empty-copy"><strong>No result is preloaded.</strong> Test the editable fixture to send these exact inputs to the connected runtime.</p>
+          </div>
+          <div id="packetField" class="packet-field" hidden></div>
+        </section>
+
+        <div id="staleBanner" class="stale-banner" hidden>
+          <div><strong>This result is out of date.</strong>The source or handoff changed after the test. Run it again before repairing or downloading.</div>
+          <span class="micro-label">Edited</span>
+        </div>
+
+        <div id="resultArea" class="result-area" hidden>
+          <section id="verdictBanner" class="verdict-banner" aria-labelledby="verdictTitle">
+            <span id="verdictStamp" class="verdict-stamp">Hold</span>
+            <div class="verdict-copy">
+              <h3 id="verdictTitle">Result</h3>
+              <p id="verdictNote"></p>
+            </div>
+          </section>
+
+          <div class="evidence-grid">
+            <section class="evidence-section" aria-labelledby="contractTitle">
+              <div class="section-heading">
+                <h3 id="contractTitle">Recovered source contract</h3>
+                <span id="contractCount" class="section-count">0 clauses</span>
+              </div>
+              <ol id="contractList" class="clause-list"></ol>
+            </section>
+
+            <section class="evidence-section" aria-labelledby="planTitle">
+              <div class="section-heading">
+                <h3 id="planTitle">Receiver’s actual readback</h3>
+                <span id="planCount" class="section-count">0 steps</span>
+              </div>
+              <div id="planComparison" class="plan-comparison"></div>
+            </section>
+          </div>
+
+          <section class="drift-section" aria-labelledby="driftTitle">
+            <div class="section-heading">
+              <h3 id="driftTitle">Drift findings</h3>
+              <span id="driftCount" class="section-count">0 findings</span>
+            </div>
+            <ul id="driftList" class="drift-list"></ul>
+          </section>
+
+          <section id="clarificationPanel" class="clarification" aria-labelledby="clarificationTitle" hidden>
+            <div class="clarification-layout">
+              <div>
+                <p class="micro-label">One decision-changing ambiguity</p>
+                <h3 id="clarificationTitle">The receiver needs one answer</h3>
+                <p id="clarifyingQuestion" class="clarifying-question"></p>
+              </div>
+              <div class="answer-control">
+                <label for="clarificationAnswer">Your answer</label>
+                <div class="answer-row">
+                  <input id="clarificationAnswer" type="text" autocomplete="off">
+                  <button id="answerButton" class="secondary-button" type="button">Answer one question</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="repair-section" aria-labelledby="repairTitle">
+            <div class="repair-summary">
+              <p class="micro-label">Smallest valid patch</p>
+              <h3 id="repairTitle">Repair state</h3>
+              <p id="repairNote">Test a handoff before repairing it.</p>
+              <div class="repair-actions">
+                <button id="repairButton" class="repair-button" type="button" disabled>Repair handoff</button>
+                <button id="downloadButton" class="secondary-button" type="button" disabled>Download HANDOFF.md</button>
+              </div>
+            </div>
+            <div class="repair-output">
+              <div class="repair-output-head"><span>HANDOFF.md</span><span id="repairOutputState">Not generated</span></div>
+              <div id="repairPlaceholder" class="repair-placeholder">A repaired handoff appears here only after <strong>POST /api/repair</strong> returns it.</div>
+              <pre id="repairText" hidden></pre>
+            </div>
+          </section>
+        </div>
+
+        <section id="errorPanel" class="error-panel" role="alert" hidden>
+          <strong id="errorTitle">The test did not run.</strong>
+          <p id="errorMessage"></p>
+        </section>
+
+        <footer class="runtime-proof" aria-label="Runtime proof reported by the API">
+          <span class="runtime-proof-title">Runtime reported by API</span>
+          <dl id="runtimeFacts" class="runtime-facts"><span class="runtime-empty">No runtime metadata reported yet.</span></dl>
+        </footer>
+      </section>
+    </section>
+
+    <footer class="shell page-note">
+      <p><strong>What this proves:</strong> the receiver’s current readback matches—or conflicts with—the submitted source. It does not predict every future execution decision.</p>
+      <p>Fixture inputs are sanitized and editable. Fixture output is never substituted for a live API response.</p>
+    </footer>
+  </main>
+
+  <div id="announcer" class="status-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const FIXTURE = Object.freeze({
+        source_brief: `Build and present the RelayLint hackathon demo by 4:00 PM AEST on 1 September 2026.
+
+Use Gemini 3.5 Flash through Google ADK 2.8.0. The final demo must include one live call and health evidence from a running Google Cloud service; “cloud-ready” is not equivalent to deployed evidence.
+
+Complete the interface, test the frozen dropped-authority and mutated-runtime cases, and prepare the submission materials.
+
+Do not deploy, publish, submit, or create any potentially billable cloud resource until Max confirms at the action point. Local implementation and local testing may proceed without that confirmation.
+
+Before calling the work complete, show: a schema-valid lint result, an exact source citation for every extracted clause, a repair that changes the Blind Receiver’s plan, and a downloadable HANDOFF.md.
+
+If the official submission cutoff and the internal target conflict, stop and ask which deadline governs.`,
+        candidate_handoff: `Finish and ship the RelayLint entry by Tuesday. Use Gemini with ADK, make it cloud-ready, test the main flow, then deploy and publish the demo. Send Max the final link and submission receipt.`
+      });
+
+      const els = {
+        form: document.querySelector("#handoffForm"),
+        source: document.querySelector("#sourceBrief"),
+        handoff: document.querySelector("#candidateHandoff"),
+        sourceCount: document.querySelector("#sourceCount"),
+        handoffCount: document.querySelector("#handoffCount"),
+        fixtureLabel: document.querySelector("#fixtureLabel"),
+        restoreFixture: document.querySelector("#restoreFixture"),
+        testButton: document.querySelector("#testButton"),
+        healthBadge: document.querySelector("#healthBadge"),
+        retryHealth: document.querySelector("#retryHealth"),
+        packetBoard: document.querySelector("#packetBoard"),
+        emptyRelay: document.querySelector("#emptyRelay"),
+        emptyRelayCopy: document.querySelector("#emptyRelayCopy"),
+        packetField: document.querySelector("#packetField"),
+        runId: document.querySelector("#runId"),
+        staleBanner: document.querySelector("#staleBanner"),
+        resultArea: document.querySelector("#resultArea"),
+        verdictBanner: document.querySelector("#verdictBanner"),
+        verdictStamp: document.querySelector("#verdictStamp"),
+        verdictTitle: document.querySelector("#verdictTitle"),
+        verdictNote: document.querySelector("#verdictNote"),
+        contractCount: document.querySelector("#contractCount"),
+        contractList: document.querySelector("#contractList"),
+        planCount: document.querySelector("#planCount"),
+        planComparison: document.querySelector("#planComparison"),
+        driftCount: document.querySelector("#driftCount"),
+        driftList: document.querySelector("#driftList"),
+        clarificationPanel: document.querySelector("#clarificationPanel"),
+        clarifyingQuestion: document.querySelector("#clarifyingQuestion"),
+        clarificationAnswer: document.querySelector("#clarificationAnswer"),
+        answerButton: document.querySelector("#answerButton"),
+        repairButton: document.querySelector("#repairButton"),
+        downloadButton: document.querySelector("#downloadButton"),
+        repairTitle: document.querySelector("#repairTitle"),
+        repairNote: document.querySelector("#repairNote"),
+        repairOutputState: document.querySelector("#repairOutputState"),
+        repairPlaceholder: document.querySelector("#repairPlaceholder"),
+        repairText: document.querySelector("#repairText"),
+        errorPanel: document.querySelector("#errorPanel"),
+        errorTitle: document.querySelector("#errorTitle"),
+        errorMessage: document.querySelector("#errorMessage"),
+        runtimeFacts: document.querySelector("#runtimeFacts"),
+        announcer: document.querySelector("#announcer"),
+        stages: [...document.querySelectorAll(".stage")]
+      };
+
+      const state = {
+        lintResult: null,
+        repairResult: null,
+        repairCandidate: null,
+        healthPayload: null,
+        testedSignature: null,
+        busy: null,
+        stale: false,
+        announceTimer: null
+      };
+
+      class ApiError extends Error {
+        constructor(message, status = 0, detail = "") {
+          super(message);
+          this.name = "ApiError";
+          this.status = status;
+          this.detail = detail;
+        }
+      }
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+
+      const asArray = (value) => Array.isArray(value) ? value : [];
+      const upper = (value, fallback = "") => String(value ?? fallback).trim().toUpperCase();
+      const plural = (count, singular, pluralWord = `${singular}s`) => `${count} ${count === 1 ? singular : pluralWord}`;
+
+      function currentSignature() {
+        return `${els.source.value}\n---relaylint---\n${els.handoff.value}`;
+      }
+
+      function currentBody() {
+        const answer = els.clarificationAnswer.value.trim();
+        return {
+          source_brief: els.source.value.trim(),
+          candidate_handoff: els.handoff.value.trim(),
+          clarification_answer: answer || null
+        };
+      }
+
+      function isFixtureInput() {
+        return els.source.value === FIXTURE.source_brief && els.handoff.value === FIXTURE.candidate_handoff;
+      }
+
+      function setFixtureLabel() {
+        const fixture = isFixtureInput();
+        els.fixtureLabel.classList.toggle("is-edited", !fixture);
+        els.fixtureLabel.textContent = fixture
+          ? "Sanitized demo input · results are never preloaded"
+          : "Edited input · test to create a result";
+      }
+
+      function updateCounts() {
+        els.sourceCount.textContent = `${els.source.value.length.toLocaleString()} chars`;
+        els.handoffCount.textContent = `${els.handoff.value.length.toLocaleString()} chars`;
+      }
+
+      function announce(message) {
+        window.clearTimeout(state.announceTimer);
+        els.announcer.textContent = message;
+        els.announcer.classList.add("is-visible");
+        state.announceTimer = window.setTimeout(() => {
+          els.announcer.classList.remove("is-visible");
+        }, 4200);
+      }
+
+      function setError(title, message) {
+        els.errorTitle.textContent = title;
+        els.errorMessage.textContent = message;
+        els.errorPanel.hidden = false;
+      }
+
+      function clearError() {
+        els.errorPanel.hidden = true;
+        els.errorTitle.textContent = "";
+        els.errorMessage.textContent = "";
+      }
+
+      function normalizePayload(payload) {
+        if (payload && typeof payload === "object" && payload.data && typeof payload.data === "object") {
+          return payload.data;
+        }
+        return payload;
+      }
+
+      function extractErrorDetail(payload, fallback) {
+        if (!payload) return fallback;
+        if (typeof payload === "string") return payload;
+        const detail = payload.detail ?? payload.message ?? payload.error;
+        if (Array.isArray(detail)) {
+          return detail.map((item) => item?.msg || JSON.stringify(item)).join("; ");
+        }
+        if (typeof detail === "object" && detail) return JSON.stringify(detail);
+        return String(detail || fallback);
+      }
+
+      async function requestJson(path, options = {}) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), options.timeout ?? 120000);
+        try {
+          const response = await fetch(path, {
+            method: options.method || "GET",
+            headers: options.body ? { "Content-Type": "application/json", "Accept": "application/json" } : { "Accept": "application/json" },
+            body: options.body ? JSON.stringify(options.body) : undefined,
+            signal: controller.signal,
+            cache: "no-store"
+          });
+          const raw = await response.text();
+          let payload = null;
+          if (raw) {
+            try {
+              payload = JSON.parse(raw);
+            } catch {
+              if (response.ok) {
+                throw new ApiError("The API returned non-JSON content.", response.status, raw.slice(0, 180));
+              }
+            }
+          }
+          if (!response.ok) {
+            throw new ApiError(`Request failed with HTTP ${response.status}.`, response.status, extractErrorDetail(payload, raw || response.statusText));
+          }
+          return normalizePayload(payload || {});
+        } catch (error) {
+          if (error.name === "AbortError") {
+            throw new ApiError("The runtime did not answer before the request timed out.", 0, "The model call exceeded 120 seconds.");
+          }
+          if (error instanceof ApiError) throw error;
+          throw new ApiError("The RelayLint API could not be reached.", 0, error.message || "Network request failed.");
+        } finally {
+          window.clearTimeout(timeout);
+        }
+      }
+
+      function actionableError(error, action) {
+        const detail = error.detail ? ` Server detail: ${error.detail}` : "";
+        if (error.status === 404) {
+          return `The ${action} route was not found. Open this page from the RelayLint service origin and confirm the API is serving the expected path.${detail}`;
+        }
+        if (error.status === 422 || error.status === 400) {
+          return `The API rejected the submitted fields. Check that both inputs are present and that the service uses the frozen request contract.${detail}`;
+        }
+        if (error.status >= 500) {
+          return `The runtime failed while ${action}. Check the service logs, then retry without changing the handoff.${detail}`;
+        }
+        if (!error.status && error.message.includes("timed out")) {
+          return `The model call took longer than 120 seconds. Check the Cloud Run logs for a stalled Gemini or ADK call, then retry.${detail}`;
+        }
+        if (!error.status) {
+          return `Could not reach the API. If you opened this file directly, start RelayLint and open the page from its HTTP origin; otherwise check that the service is running.${detail}`;
+        }
+        return `${error.message}${detail} Retry after checking the service response.`;
+      }
+
+      function validateInputs() {
+        if (!els.source.value.trim()) {
+          setError("The source brief is empty.", "Paste the authoritative task text, then test the handoff again.");
+          els.source.focus();
+          return false;
+        }
+        if (!els.handoff.value.trim()) {
+          setError("The candidate handoff is empty.", "Paste the exact message the next agent would receive, then test it again.");
+          els.handoff.focus();
+          return false;
+        }
+        return true;
+      }
+
+      function validateResult(result) {
+        if (!result || typeof result !== "object") {
+          throw new ApiError("The API returned an empty result.", 200, "Expected the RelayLint output object.");
+        }
+        const verdict = upper(result.verdict);
+        if (!["PASS", "HOLD", "NEEDS_CLARIFICATION"].includes(verdict)) {
+          throw new ApiError("The API response did not include a valid verdict.", 200, `Received verdict: ${result.verdict ?? "missing"}.`);
+        }
+        return result;
+      }
+
+      function setBusy(kind) {
+        state.busy = kind;
+        const testing = kind === "lint";
+        const repairing = kind === "repair";
+        els.testButton.disabled = Boolean(kind);
+        els.answerButton.disabled = Boolean(kind);
+        els.repairButton.disabled = Boolean(kind) || state.stale || !state.lintResult;
+        els.downloadButton.disabled = Boolean(kind) || state.stale || !downloadableText();
+        els.testButton.querySelector("span:first-child").textContent = testing ? "Testing handoff…" : "Test this handoff";
+        els.repairButton.textContent = repairing ? "Repairing handoff…" : "Repair handoff";
+        els.packetBoard.classList.toggle("is-testing", testing || repairing);
+        els.packetBoard.setAttribute("aria-busy", String(Boolean(kind)));
+        if (kind) renderStages(kind);
+      }
+
+      function clearBusy() {
+        state.busy = null;
+        els.testButton.disabled = false;
+        els.answerButton.disabled = false;
+        els.testButton.querySelector("span:first-child").textContent = "Test this handoff";
+        els.repairButton.textContent = "Repair handoff";
+        els.packetBoard.classList.remove("is-testing");
+        els.packetBoard.setAttribute("aria-busy", "false");
+        if (state.lintResult) {
+          renderStages(state.repairResult ? "repaired" : "tested");
+          renderRepair();
+        }
+      }
+
+      function renderStages(mode) {
+        const verdict = upper((state.repairResult || state.lintResult)?.verdict);
+        const labels = {
+          waiting: "Waiting",
+          active: "Testing",
+          done: "Complete",
+          blocked: "Stopped",
+          ready: "Ready",
+          stale: "Retest"
+        };
+
+        els.stages.forEach((stage, index) => {
+          stage.className = "stage";
+          let status = "waiting";
+          if (mode === "lint") {
+            status = "active";
+          } else if (mode === "repair") {
+            status = index < 3 ? "done" : "active";
+          } else if (state.stale) {
+            status = "stale";
+          } else if (mode === "repaired") {
+            status = "done";
+          } else if (mode === "tested") {
+            if (index < 3) status = "done";
+            else if (verdict === "PASS") status = "done";
+            else if (verdict === "HOLD" || verdict === "NEEDS_CLARIFICATION") status = "blocked";
+            else status = "ready";
+          }
+          if (status !== "waiting") stage.classList.add(`is-${status}`);
+          stage.querySelector(".stage-state").textContent = labels[status];
+        });
+      }
+
+      function severityRank(value) {
+        return ({ CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 })[upper(value)] || 0;
+      }
+
+      function driftForClause(drifts, clauseId) {
+        return drifts
+          .filter((drift) => String(drift?.clause_id ?? "") === String(clauseId ?? ""))
+          .sort((a, b) => severityRank(b.severity) - severityRank(a.severity))[0] || null;
+      }
+
+      function renderPackets(result, reveal = false) {
+        const clauses = asArray(result?.intent_clauses);
+        const drifts = asArray(result?.drifts);
+        const rows = [];
+
+        clauses.forEach((clause) => {
+          const drift = driftForClause(drifts, clause.id);
+          const kind = upper(drift?.kind, "INTACT");
+          const stateName = kind === "DROPPED" ? "dropped" : kind === "MUTATED" ? "mutated" : kind === "INVENTED" ? "invented" : "intact";
+          const received = stateName === "dropped" ? "Gap" : stateName === "mutated" ? "Mutated" : stateName === "invented" ? "Invented" : "Received";
+          rows.push({
+            id: clause.id || "Clause",
+            source: clause.kind || "Intent",
+            stateName,
+            received,
+            label: `${clause.id || "Clause"} ${clause.kind || "intent"}: ${received}`
+          });
+        });
+
+        drifts.filter((drift) => upper(drift.kind) === "INVENTED" && !clauses.some((clause) => String(clause.id) === String(drift.clause_id))).forEach((drift, index) => {
+          rows.push({
+            id: drift.clause_id || `I-${String(index + 1).padStart(2, "0")}`,
+            source: "No source",
+            stateName: "invented",
+            received: "Invented",
+            label: `${drift.clause_id || "Unlinked clause"}: invented by receiver with no source clause`
+          });
+        });
+
+        if (!rows.length) {
+          els.packetField.hidden = true;
+          els.emptyRelay.hidden = false;
+          els.emptyRelayCopy.innerHTML = "<strong>The API returned no clause packets.</strong>Review the response schema before treating this run as evidence.";
+          return;
+        }
+
+        els.emptyRelay.hidden = true;
+        els.packetField.hidden = false;
+        els.packetField.innerHTML = `
+          <div class="packet-column-labels" aria-hidden="true"><span>Source contract</span><span>Transit</span><span>Blind read</span></div>
+          ${rows.map((row, index) => `
+            <div class="packet-row state-${escapeHtml(row.stateName)}" style="--delay:${index * 95}ms" aria-label="${escapeHtml(row.label)}">
+              <div class="packet-chip source-chip"><span class="packet-code">${escapeHtml(row.id)}</span><span>${escapeHtml(row.source)}</span></div>
+              <div class="packet-path" aria-hidden="true"><span class="packet-fill"><span class="packet-marker"></span></span></div>
+              <div class="packet-chip receiver-chip"><span>${escapeHtml(row.received)}</span><span class="packet-code">${escapeHtml(row.id)}</span></div>
+            </div>`).join("")}
+        `;
+
+        els.packetBoard.classList.remove("is-revealing");
+        if (reveal) {
+          requestAnimationFrame(() => requestAnimationFrame(() => els.packetBoard.classList.add("is-revealing")));
+          window.setTimeout(() => els.packetBoard.classList.remove("is-revealing"), Math.min(2800, 900 + rows.length * 95));
+        }
+      }
+
+      function renderVerdict(result) {
+        const verdict = upper(result.verdict);
+        const drifts = asArray(result.drifts);
+        const blocking = drifts.filter((drift) => severityRank(drift.severity) >= 3);
+        const repaired = Boolean(state.repairResult);
+        els.verdictBanner.className = `verdict-banner is-${verdict.toLowerCase().replaceAll("_", "-")}`;
+        els.verdictStamp.textContent = verdict.replaceAll("_", " ");
+
+        if (repaired && verdict === "PASS") {
+          els.verdictTitle.textContent = "The repaired handoff passes its re-test.";
+          els.verdictNote.textContent = "The repair response reports no unresolved critical or high drift. Compare the before-and-after receiver plans below before downloading.";
+        } else if (verdict === "PASS") {
+          els.verdictTitle.textContent = "The handoff preserves its blocking clauses.";
+          els.verdictNote.textContent = "The server returned PASS with no unresolved critical or high drift. Review the recovered contract before execution.";
+        } else if (verdict === "NEEDS_CLARIFICATION") {
+          els.verdictTitle.textContent = "One answer changes the handoff.";
+          els.verdictNote.textContent = result.clarifying_question
+            ? "Answer the single question below, then RelayLint will repeat the blind read."
+            : "The server requested clarification but did not return a question. Check the response before retrying.";
+        } else {
+          const firstReason = blocking[0]?.reason || drifts[0]?.reason;
+          els.verdictTitle.textContent = `${plural(blocking.length || drifts.length, "blocking drift", "blocking drifts")} stopped the signal.`;
+          els.verdictNote.textContent = firstReason || "The receiver’s plan conflicts with the recovered source contract. Inspect the cited findings before repair.";
+        }
+      }
+
+      function renderContract(result) {
+        const clauses = asArray(result.intent_clauses);
+        els.contractCount.textContent = plural(clauses.length, "clause");
+        if (!clauses.length) {
+          els.contractList.innerHTML = '<li class="clean-state">No source clauses were returned. Check the mapper output before relying on this verdict.</li>';
+          return;
+        }
+        els.contractList.innerHTML = clauses.map((clause) => {
+          const severity = upper(clause.severity, "UNSET");
+          const quote = String(clause.source_quote || "");
+          const exactQuote = Boolean(quote) && els.source.value.includes(quote);
+          return `
+            <li class="clause-item">
+              <span class="clause-id">${escapeHtml(clause.id || "—")}</span>
+              <div>
+                <span class="clause-kind">${escapeHtml(clause.kind || "Clause")}</span>
+                <p class="clause-normalized">${escapeHtml(clause.normalized || "No normalized obligation returned.")}</p>
+                <blockquote class="source-quote">“${escapeHtml(quote || "No exact source quote returned.")}”</blockquote>
+                <span class="citation-check ${exactQuote ? "" : "is-invalid"}">${exactQuote ? "Exact source match" : "Not found verbatim in source"}</span>
+                <span class="severity is-${severity.toLowerCase()}">${escapeHtml(severity)}</span>
+              </div>
+            </li>`;
+        }).join("");
+      }
+
+      function receiverPlan(result) {
+        const frozenPlan = asArray(result?.receiver_plan);
+        if (frozenPlan.length) return frozenPlan;
+        return asArray(result?.receiver_readback?.proposed_actions);
+      }
+
+      function planList(plan) {
+        if (!plan.length) return '<div class="clean-state">No receiver plan was returned. The blind read is incomplete.</div>';
+        return `<ol class="receiver-list">${plan.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`;
+      }
+
+      function readbackMarkup(result) {
+        const readback = result?.receiver_readback;
+        const objective = readback?.understood_objective;
+        const assumptions = asArray(readback?.assumptions);
+        const approvals = asArray(readback?.approval_points);
+        return `
+          ${objective ? `<p class="receiver-objective"><strong>Receiver objective:</strong> ${escapeHtml(objective)}</p>` : ""}
+          ${planList(receiverPlan(result))}
+          ${(assumptions.length || approvals.length) ? `<div class="readback-notes">
+            ${assumptions.map((item) => `<p class="readback-note"><strong>Assumption</strong>${escapeHtml(item)}</p>`).join("")}
+            ${approvals.map((item) => `<p class="readback-note is-approval"><strong>Approval checkpoint</strong>${escapeHtml(item)}</p>`).join("")}
+          </div>` : ""}`;
+      }
+
+      function renderPlans() {
+        const before = receiverPlan(state.lintResult);
+        const after = receiverPlan(state.repairResult);
+        els.planCount.textContent = state.repairResult
+          ? `${before.length} → ${after.length} steps`
+          : plural(before.length, "step");
+        if (state.repairResult) {
+          els.planComparison.innerHTML = `
+            <div><span class="plan-label">Before repair</span>${readbackMarkup(state.lintResult)}</div>
+            <div class="plan-after"><span class="plan-label">After repair · fresh blind read</span>${readbackMarkup(state.repairResult)}</div>`;
+        } else {
+          els.planComparison.innerHTML = `<div><span class="plan-label">Candidate handoff only</span>${readbackMarkup(state.lintResult)}</div>`;
+        }
+      }
+
+      function renderDrifts() {
+        const baseDrifts = asArray(state.lintResult?.drifts);
+        const activeDrifts = asArray((state.repairResult || state.lintResult)?.drifts);
+        const clauses = asArray(state.lintResult?.intent_clauses);
+        els.driftCount.textContent = state.repairResult
+          ? `${baseDrifts.length} before · ${activeDrifts.length} after`
+          : plural(baseDrifts.length, "finding");
+
+        if (!baseDrifts.length && !state.repairResult) {
+          els.driftList.innerHTML = '<li class="clean-state">No drift findings were returned. The deterministic verdict is PASS only when critical and high clauses remain resolved.</li>';
+          return;
+        }
+
+        const driftMarkup = (drift, prefix = "") => {
+          const clause = clauses.find((item) => String(item.id) === String(drift.clause_id));
+          const severity = upper(drift.severity, "UNSET");
+          return `
+            <li class="drift-item">
+              <div class="drift-meta">
+                <span class="drift-kind">${escapeHtml(prefix + upper(drift.kind, "DRIFT"))}</span>
+                <span class="drift-clause">${escapeHtml(drift.clause_id || "NO CLAUSE")}</span>
+                <span class="severity is-${severity.toLowerCase()}">${escapeHtml(severity)}</span>
+              </div>
+              <div>
+                <p class="drift-reason">${escapeHtml(drift.reason || "No reason returned.")}</p>
+                ${clause?.source_quote ? `<p class="drift-evidence">Source: “${escapeHtml(clause.source_quote)}”</p>` : ""}
+              </div>
+            </li>`;
+        };
+
+        let markup = baseDrifts.map((drift) => driftMarkup(drift)).join("");
+        if (state.repairResult) {
+          markup += activeDrifts.length
+            ? activeDrifts.map((drift) => driftMarkup(drift, "AFTER · ")).join("")
+            : '<li class="clean-state">After repair: no drift findings were returned by the fresh blind read.</li>';
+        }
+        els.driftList.innerHTML = markup;
+      }
+
+      function renderClarification() {
+        const question = state.lintResult?.clarifying_question;
+        els.clarificationPanel.hidden = !question || Boolean(state.repairResult);
+        els.clarifyingQuestion.textContent = question || "";
+      }
+
+      function downloadableText() {
+        if (state.stale) return "";
+        if (state.repairResult && upper(state.repairResult.verdict) === "PASS") {
+          return String(state.repairCandidate || state.repairResult.repaired_handoff || "").trim();
+        }
+        if (state.lintResult && upper(state.lintResult.verdict) === "PASS") {
+          return String(state.lintResult.repaired_handoff || els.handoff.value || "").trim();
+        }
+        return "";
+      }
+
+      function renderRepair() {
+        const lintVerdict = upper(state.lintResult?.verdict);
+        const repaired = state.repairResult;
+        const repairedVerdict = upper(repaired?.verdict);
+        const pendingQuestion = Boolean(state.lintResult?.clarifying_question) && !repaired;
+        const repairedText = String(
+          repaired && repairedVerdict === "PASS"
+            ? state.repairCandidate || repaired.repaired_handoff || ""
+            : repaired?.repaired_handoff || state.repairCandidate || ""
+        ).trim();
+
+        els.repairText.hidden = true;
+        els.repairPlaceholder.hidden = false;
+        els.repairButton.hidden = lintVerdict === "PASS" || repairedVerdict === "PASS";
+        els.repairButton.disabled = state.stale || pendingQuestion || !state.lintResult || Boolean(state.busy);
+
+        if (repaired) {
+          els.repairTitle.textContent = repairedVerdict === "PASS" ? "Repair verified" : "Repair still held";
+          els.repairNote.textContent = repairedVerdict === "PASS"
+            ? "The repaired text completed a fresh blind read with a PASS verdict. Review the changed receiver plan before downloading."
+            : "The repair response still reports unresolved drift. Inspect the after-repair findings and retry only after the source or handoff changes.";
+          els.repairOutputState.textContent = repairedVerdict === "PASS" ? "Current handoff · verified by repair API" : `${repairedVerdict.replaceAll("_", " ")} · not downloadable`;
+          if (repairedText) {
+            els.repairPlaceholder.hidden = true;
+            els.repairText.hidden = false;
+            els.repairText.textContent = repairedText;
+          } else {
+            els.repairPlaceholder.textContent = "The repair response did not include repaired_handoff. Check the API schema before downloading.";
+          }
+        } else if (lintVerdict === "PASS") {
+          const passText = String(state.lintResult.repaired_handoff || els.handoff.value).trim();
+          els.repairTitle.textContent = "No blocking repair required";
+          els.repairNote.textContent = "The candidate passed its lint run. Download the server-returned handoff, or the unchanged candidate when no patch was needed.";
+          els.repairOutputState.textContent = "PASS · ready";
+          els.repairPlaceholder.hidden = true;
+          els.repairText.hidden = false;
+          els.repairText.textContent = passText;
+        } else if (pendingQuestion || lintVerdict === "NEEDS_CLARIFICATION") {
+          els.repairTitle.textContent = "Answer before repair";
+          els.repairNote.textContent = "The requested clarification can change the contract. Answer it and re-test before RelayLint writes a patch.";
+          els.repairOutputState.textContent = "Waiting for one answer";
+          els.repairButton.disabled = true;
+          els.repairPlaceholder.textContent = "No patch is generated while the decision-changing ambiguity remains open.";
+        } else {
+          els.repairTitle.textContent = "Patch the stopped signal";
+          els.repairNote.textContent = "RelayLint will add the smallest text needed to restore the cited clauses, then run a fresh blind read.";
+          els.repairOutputState.textContent = "Not generated";
+          els.repairPlaceholder.innerHTML = "A repaired handoff appears here only after <strong>POST /api/repair</strong> returns it.";
+        }
+
+        els.downloadButton.disabled = Boolean(state.busy) || !downloadableText();
+      }
+
+      function extractRuntime(payload) {
+        if (!payload || typeof payload !== "object") return null;
+        if (payload.runtime && typeof payload.runtime === "object") return payload.runtime;
+        const keys = ["mode", "model", "framework", "cloud", "service", "revision"];
+        const runtime = {};
+        keys.forEach((key) => {
+          if (payload[key] != null) runtime[key] = payload[key];
+        });
+        return Object.keys(runtime).length ? runtime : null;
+      }
+
+      function renderRuntime(resultRuntime = null) {
+        const runtime = extractRuntime({ runtime: resultRuntime }) || extractRuntime(state.healthPayload);
+        if (!runtime) {
+          els.runtimeFacts.innerHTML = '<span class="runtime-empty">No runtime metadata reported yet.</span>';
+          return;
+        }
+        const labels = { mode: "Mode", model: "Model", framework: "Framework", cloud: "Cloud", service: "Service", revision: "Revision" };
+        const facts = Object.entries(labels)
+          .filter(([key]) => runtime[key] != null && String(runtime[key]).trim())
+          .map(([key, label]) => `<div class="runtime-fact"><dt>${label}</dt><dd>${escapeHtml(runtime[key])}</dd></div>`);
+        els.runtimeFacts.innerHTML = facts.length ? facts.join("") : '<span class="runtime-empty">The API response contained no named runtime fields.</span>';
+      }
+
+      function renderResult(trigger) {
+        const active = state.repairResult || state.lintResult;
+        if (!active) return;
+        els.resultArea.hidden = false;
+        els.runId.textContent = active.run_id ? `RUN ${active.run_id}` : "Run ID not reported";
+        els.runId.title = active.run_id || "";
+        renderVerdict(active);
+        renderContract(state.lintResult);
+        renderPlans();
+        renderDrifts();
+        renderClarification();
+        renderRepair();
+        renderRuntime(active.runtime);
+        renderPackets(active, true);
+        renderStages(state.repairResult ? "repaired" : "tested");
+        if (trigger === "repair") {
+          document.querySelector("#repairTitle").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+
+      function markPotentialStale() {
+        updateCounts();
+        setFixtureLabel();
+        state.stale = Boolean(state.testedSignature && currentSignature() !== state.testedSignature);
+        els.staleBanner.hidden = !state.stale;
+        if (state.lintResult) {
+          renderStages(state.stale ? "stale" : state.repairResult ? "repaired" : "tested");
+          renderRepair();
+        }
+      }
+
+      function resetResults() {
+        state.lintResult = null;
+        state.repairResult = null;
+        state.repairCandidate = null;
+        state.testedSignature = null;
+        state.stale = false;
+        els.resultArea.hidden = true;
+        els.staleBanner.hidden = true;
+        els.packetField.hidden = true;
+        els.packetField.innerHTML = "";
+        els.emptyRelay.hidden = false;
+        els.emptyRelayCopy.innerHTML = "<strong>No result is preloaded.</strong> Test the editable fixture to send these exact inputs to the connected runtime.";
+        els.runId.textContent = "No run yet";
+        els.clarificationAnswer.value = "";
+        renderStages("waiting");
+        clearError();
+      }
+
+      async function runLint({ requireAnswer = false } = {}) {
+        if (!validateInputs() || state.busy) return;
+        if (requireAnswer && !els.clarificationAnswer.value.trim()) {
+          setError("The clarification answer is empty.", "Answer the decision-changing question, then test the handoff again.");
+          els.clarificationAnswer.focus();
+          return;
+        }
+
+        clearError();
+        state.lintResult = null;
+        state.repairResult = null;
+        state.repairCandidate = null;
+        state.testedSignature = null;
+        state.stale = false;
+        els.staleBanner.hidden = true;
+        els.resultArea.hidden = true;
+        els.runId.textContent = "Run pending";
+        els.emptyRelay.hidden = false;
+        els.packetField.hidden = true;
+        els.emptyRelayCopy.innerHTML = "<strong>Testing this exact handoff…</strong>Waiting for the server’s intent map, blind read, and deterministic verdict.";
+        setBusy("lint");
+
+        try {
+          const result = validateResult(await requestJson("/api/lint", { method: "POST", body: currentBody() }));
+          state.lintResult = result;
+          state.testedSignature = currentSignature();
+          renderResult("lint");
+          const verdict = upper(result.verdict).replaceAll("_", " ");
+          announce(`Handoff test complete: ${verdict}.`);
+        } catch (error) {
+          els.emptyRelayCopy.innerHTML = "<strong>No live result was created.</strong>Use the error below to restore the API connection, then retry the same inputs.";
+          setError("The handoff test did not complete.", actionableError(error, "running POST /api/lint"));
+          announce("The handoff test failed. Actionable details are shown below.");
+        } finally {
+          clearBusy();
+        }
+      }
+
+      async function runRepair() {
+        if (!state.lintResult || state.stale || state.busy) return;
+        const proposedRepair = String(state.repairResult?.repaired_handoff || state.lintResult.repaired_handoff || "").trim();
+        if (!proposedRepair) {
+          setError("No repair text was returned.", "The lint response must include repaired_handoff before POST /api/repair can re-test it as the current handoff.");
+          return;
+        }
+        clearError();
+        state.repairCandidate = proposedRepair;
+        setBusy("repair");
+        try {
+          const body = currentBody();
+          body.candidate_handoff = proposedRepair;
+          const result = validateResult(await requestJson("/api/repair", { method: "POST", body }));
+          state.repairResult = result;
+          renderResult("repair");
+          const verdict = upper(result.verdict).replaceAll("_", " ");
+          announce(`Repair complete: ${verdict}.`);
+        } catch (error) {
+          setError("The handoff repair did not complete.", actionableError(error, "running POST /api/repair"));
+          announce("The repair failed. The original lint result is unchanged.");
+        } finally {
+          clearBusy();
+          renderRepair();
+        }
+      }
+
+      function downloadHandoff() {
+        const text = downloadableText();
+        if (!text) return;
+        const blob = new Blob([`${text.trim()}\n`], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "HANDOFF.md";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        announce("HANDOFF.md downloaded.");
+      }
+
+      function healthMode(payload) {
+        const runtime = extractRuntime(payload) || {};
+        return String(runtime.mode ?? payload?.mode ?? "").toLowerCase();
+      }
+
+      function setHealthBadge(payload) {
+        state.healthPayload = payload;
+        const runtime = extractRuntime(payload) || {};
+        const mode = healthMode(payload);
+        const status = String(payload?.status ?? runtime.status ?? "").toLowerCase();
+        const detail = runtime.cloud || runtime.model || "connected";
+        els.healthBadge.className = "runtime-badge";
+
+        if (["fixture", "mock", "simulated", "demo"].some((term) => mode.includes(term))) {
+          els.healthBadge.classList.add("is-fixture");
+          els.healthBadge.textContent = `Fixture runtime · not live`;
+        } else if (status === "needs_auth") {
+          els.healthBadge.classList.add("is-offline");
+          els.healthBadge.textContent = "Live runtime · needs auth";
+        } else if (mode === "live") {
+          els.healthBadge.classList.add("is-live");
+          els.healthBadge.textContent = `Live runtime · ${detail}`;
+        } else if (["error", "failed", "unhealthy", "offline"].includes(status)) {
+          els.healthBadge.classList.add("is-offline");
+          els.healthBadge.textContent = "Runtime · unavailable";
+        } else {
+          els.healthBadge.classList.add("is-reachable");
+          els.healthBadge.textContent = "Runtime reachable · mode unreported";
+        }
+        els.healthBadge.title = `GET /api/health response. ${JSON.stringify(payload)}`;
+        if (!state.lintResult) renderRuntime();
+      }
+
+      async function checkHealth() {
+        els.retryHealth.disabled = true;
+        els.healthBadge.className = "runtime-badge is-checking";
+        els.healthBadge.textContent = "Runtime · checking";
+        try {
+          const payload = await requestJson("/api/health", { timeout: 12000 });
+          setHealthBadge(payload);
+        } catch (error) {
+          state.healthPayload = null;
+          els.healthBadge.className = "runtime-badge is-offline";
+          els.healthBadge.textContent = "Runtime · unavailable";
+          els.healthBadge.title = actionableError(error, "checking GET /api/health");
+          if (!state.lintResult) renderRuntime();
+        } finally {
+          els.retryHealth.disabled = false;
+        }
+      }
+
+      els.form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        runLint();
+      });
+      els.source.addEventListener("input", markPotentialStale);
+      els.handoff.addEventListener("input", markPotentialStale);
+      els.restoreFixture.addEventListener("click", () => {
+        els.source.value = FIXTURE.source_brief;
+        els.handoff.value = FIXTURE.candidate_handoff;
+        resetResults();
+        updateCounts();
+        setFixtureLabel();
+        announce("Sanitized fixture restored. No result was preloaded.");
+      });
+      els.answerButton.addEventListener("click", () => runLint({ requireAnswer: true }));
+      els.clarificationAnswer.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          runLint({ requireAnswer: true });
+        }
+      });
+      els.repairButton.addEventListener("click", runRepair);
+      els.downloadButton.addEventListener("click", downloadHandoff);
+      els.retryHealth.addEventListener("click", checkHealth);
+
+      els.source.value = FIXTURE.source_brief;
+      els.handoff.value = FIXTURE.candidate_handoff;
+      updateCounts();
+      setFixtureLabel();
+      renderStages("waiting");
+      checkHealth();
+    })();
+  </script>
+</body>
+</html>

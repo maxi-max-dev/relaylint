@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">RelayLint architecture and trust boundaries</title>
+  <desc id="desc">A FastAPI service on Google Cloud Run runs a four-agent Google ADK workflow backed by Gemini 3.5 Flash, followed by a deterministic fail-closed policy. Inputs are separated so the Blind Receiver sees only the candidate handoff.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#152033"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315CFF"/>
+    </marker>
+    <style>
+      .sans{font-family:Arial,Helvetica,sans-serif;fill:#152033}.mono{font-family:"Courier New",monospace;fill:#152033}.inverse{fill:#FFFFFF}.mint-text{fill:#B8F2D3}
+      .h1{font-size:64px;font-weight:800;letter-spacing:-2px}.sub{font-size:28px}.label{font-size:22px;font-weight:700;letter-spacing:2px}.node-title{font-size:27px;font-weight:800}.body{font-size:22px}.small{font-size:19px}.tiny{font-size:17px}
+      .box{fill:#fff;stroke:#152033;stroke-width:3}.agent{fill:#eef2ff;stroke:#315CFF;stroke-width:3}.policy{fill:#eafbf2;stroke:#2b8150;stroke-width:3}.proof{fill:#152033;stroke:#152033;stroke-width:3}.cloud{fill:none;stroke:#315CFF;stroke-width:4;stroke-dasharray:14 10}.flow{fill:none;stroke:#152033;stroke-width:4;marker-end:url(#arrow)}.flow-blue{fill:none;stroke:#315CFF;stroke-width:4;marker-end:url(#arrow-blue)}.soft{fill:none;stroke:#9aa4b5;stroke-width:3;stroke-dasharray:8 8}
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#F7F8FA"/>
+  <rect x="0" y="0" width="1920" height="16" fill="#315CFF"/>
+  <rect x="80" y="66" width="14" height="14" fill="#315CFF"/>
+  <line x1="94" y1="73" x2="132" y2="73" stroke="#152033" stroke-width="3"/>
+  <rect x="132" y="66" width="14" height="14" fill="#F06A32"/>
+  <text x="80" y="135" class="sans h1">RelayLint architecture</text>
+  <text x="80" y="178" class="sans sub">The models propose. Deterministic code owns PASS.</text>
+
+  <text x="80" y="250" class="mono label">INPUT BOUNDARY</text>
+  <rect x="80" y="278" width="300" height="170" class="box"/>
+  <text x="108" y="323" class="sans node-title">Source brief</text>
+  <text x="108" y="360" class="mono small">authoritative intent</text>
+  <line x1="108" y1="382" x2="352" y2="382" stroke="#A7B0BF" stroke-width="2"/>
+  <text x="108" y="416" class="sans small">Exact quotes anchor</text>
+  <text x="108" y="441" class="sans small">every extracted clause.</text>
+
+  <rect x="80" y="490" width="300" height="170" class="box"/>
+  <text x="108" y="535" class="sans node-title">Candidate handoff</text>
+  <text x="108" y="572" class="mono small">receiver-only input</text>
+  <line x1="108" y1="594" x2="352" y2="594" stroke="#A7B0BF" stroke-width="2"/>
+  <text x="108" y="628" class="sans small">The message the next</text>
+  <text x="108" y="653" class="sans small">agent would receive.</text>
+
+  <rect x="430" y="218" width="1410" height="730" rx="0" class="cloud"/>
+  <rect x="452" y="199" width="500" height="43" fill="#F7F8FA"/>
+  <text x="465" y="229" class="mono label" fill="#315CFF">GOOGLE CLOUD RUN · ONE SERVICE</text>
+
+  <rect x="480" y="315" width="240" height="280" class="box"/>
+  <text x="510" y="363" class="sans node-title">FastAPI</text>
+  <text x="510" y="398" class="mono small">/api/lint</text>
+  <text x="510" y="429" class="mono small">/api/repair</text>
+  <text x="510" y="460" class="mono small">/api/health</text>
+  <line x1="510" y1="486" x2="690" y2="486" stroke="#A7B0BF" stroke-width="2"/>
+  <text x="510" y="523" class="sans small">Fresh in-memory</text>
+  <text x="510" y="550" class="sans small">session per request</text>
+
+  <text x="775" y="282" class="mono label">GOOGLE ADK 2.8.0 WORKFLOW</text>
+  <rect x="760" y="315" width="190" height="280" class="agent"/>
+  <text x="785" y="360" class="mono small">01</text>
+  <text x="785" y="400" class="sans node-title">Intent</text>
+  <text x="785" y="433" class="sans node-title">Mapper</text>
+  <line x1="785" y1="458" x2="925" y2="458" stroke="#315CFF" stroke-width="2"/>
+  <text x="785" y="497" class="sans small">Sees source</text>
+  <text x="785" y="524" class="sans small">brief only</text>
+  <text x="785" y="565" class="mono tiny">output: intent_map</text>
+
+  <rect x="980" y="315" width="190" height="280" class="agent"/>
+  <text x="1005" y="360" class="mono small">02</text>
+  <text x="1005" y="400" class="sans node-title">Blind</text>
+  <text x="1005" y="433" class="sans node-title">Receiver</text>
+  <line x1="1005" y1="458" x2="1145" y2="458" stroke="#315CFF" stroke-width="2"/>
+  <text x="1005" y="497" class="sans small">Sees handoff</text>
+  <text x="1005" y="524" class="sans small">only</text>
+  <text x="1005" y="565" class="mono tiny">output: readback</text>
+
+  <rect x="1200" y="315" width="190" height="280" class="agent"/>
+  <text x="1225" y="360" class="mono small">03</text>
+  <text x="1225" y="400" class="sans node-title">Drift</text>
+  <text x="1225" y="433" class="sans node-title">Judge</text>
+  <line x1="1225" y1="458" x2="1365" y2="458" stroke="#315CFF" stroke-width="2"/>
+  <text x="1225" y="497" class="sans small">DROPPED</text>
+  <text x="1225" y="524" class="sans small">MUTATED</text>
+  <text x="1225" y="551" class="sans small">INVENTED</text>
+
+  <rect x="1420" y="315" width="190" height="280" class="agent"/>
+  <text x="1445" y="360" class="mono small">04</text>
+  <text x="1445" y="400" class="sans node-title">Handoff</text>
+  <text x="1445" y="433" class="sans node-title">Repairer</text>
+  <line x1="1445" y1="458" x2="1585" y2="458" stroke="#315CFF" stroke-width="2"/>
+  <text x="1445" y="497" class="sans small">Smallest patch</text>
+  <text x="1445" y="524" class="sans small">Fresh re-test</text>
+  <text x="1445" y="565" class="mono tiny">single_turn nodes</text>
+
+  <rect x="1640" y="315" width="165" height="280" class="policy"/>
+  <text x="1663" y="360" class="mono small">05</text>
+  <text x="1663" y="400" class="sans node-title">Policy</text>
+  <line x1="1663" y1="428" x2="1782" y2="428" stroke="#2b8150" stroke-width="2"/>
+  <text x="1663" y="468" class="sans small">Exact quote</text>
+  <text x="1663" y="496" class="sans small">Valid IDs</text>
+  <text x="1663" y="524" class="sans small">Typed schema</text>
+  <text x="1663" y="566" class="mono small">PASS / HOLD</text>
+
+  <path d="M380 363 H480" class="flow"/>
+  <path d="M380 575 H430 V455 H480" class="flow"/>
+  <path d="M720 455 H760" class="flow-blue"/>
+  <path d="M950 455 H980" class="flow-blue"/>
+  <path d="M1170 455 H1200" class="flow-blue"/>
+  <path d="M1390 455 H1420" class="flow-blue"/>
+  <path d="M1610 455 H1640" class="flow"/>
+
+  <rect x="760" y="655" width="850" height="120" class="box"/>
+  <text x="790" y="699" class="sans node-title">Vertex AI · explicit model: gemini-3.5-flash</text>
+  <text x="790" y="739" class="sans body">All four agent nodes use the same explicit model; SDK defaults are not relied on.</text>
+  <path d="M855 595 V655 M1075 595 V655 M1295 595 V655 M1515 595 V655" class="soft"/>
+
+  <rect x="480" y="820" width="1325" height="86" class="proof"/>
+  <text x="510" y="855" class="mono small mint-text">RUNTIME PROOF</text>
+  <text x="510" y="885" class="mono small inverse">K_SERVICE · K_REVISION · model · framework · public request + Cloud Run log</text>
+
+  <rect x="80" y="780" width="300" height="168" fill="#FFF0E9" stroke="#F06A32" stroke-width="3"/>
+  <text x="108" y="827" class="sans node-title" fill="#8A3515">Trust boundary</text>
+  <text x="108" y="865" class="sans small">Models can propose.</text>
+  <text x="108" y="894" class="sans small">They cannot override</text>
+  <text x="108" y="923" class="sans small">fail-closed checks.</text>
+
+  <text x="80" y="1020" class="mono small">STATELESS V1 · NO DATABASE · NO TOOL EXECUTION · DOWNLOADABLE HANDOFF.md</text>
+  <text x="1705" y="1020" text-anchor="end" class="mono small">RELAYLINT</text>
+</svg>

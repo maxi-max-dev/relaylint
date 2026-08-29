@@ -1,0 +1,14 @@
+[project]
+name = "relaylint"
+version = "0.1.0"
+description = "Unit tests for agent handoffs, built for Google All Things Agentic 2026."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "fastapi>=0.141,<0.142",
+  "google-adk==2.8.0",
+  "pydantic>=2.13,<3",
+  "uvicorn>=0.52,<0.53",
+]
+
+[tool.uv]
+package = false
