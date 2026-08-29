@@ -1,6 +1,6 @@
 # RelayLint local verification report
 
-Run at: 2026-08-30 02:20 AEST (+10:00)
+Last local verification update: 2026-08-30 02:35 AEST (+10:00)
 
 This report is local evidence only. Fixture output is intentionally labelled and is not evidence of a Gemini call or Google Cloud deployment.
 
@@ -75,7 +75,16 @@ Observed result after the fix:
 }
 ```
 
-Local image digest: `sha256:335e0abc34f2bbab102b9543a139b3cdaf5619675b80164a5f20a98bdb972197` (87,494,750 bytes).
+## Clean-checkout reproduction
+
+Baseline local commit `d116263756cccde75bf54c665012679729a89773` was cloned into a new temporary directory. From that clone:
+
+- `uv sync --python 3.11 --locked` installed the resolved environment;
+- all 8 tests passed;
+- the Dockerfile built successfully from a 452.94 kB context;
+- the resulting container returned the expected fixture `/api/health` response.
+
+Clean-checkout image digest: `sha256:1f22d89400c09825f96db9fcf64ec01d3f707298b5acd1eeeeefc8444d541c23` (87,493,935 bytes).
 
 This proves that the locked source can build and serve in a Linux container. It is still local fixture evidence, not Cloud Run or Gemini evidence.
 
@@ -89,10 +98,11 @@ e38fb20e1e0bcb7d5e336fcdeedfb6a1b1ac2ed8436dcb759100365df2a392e5  artifacts/loca
 6b5e5ba9fd64e665f81394cbb6b815a309840383a386b9744579a58da27e5665  artifacts/local/ui-pass-desktop.png
 71136439a123eb82e7e84755d0e0e9fae14c3e14a169ab00b90e617de10c0f16  artifacts/local/HANDOFF.fixture.md
 ef804c25ebac68f0a1287cb702bff62adf2d53e8eaff40fc212a9429e37dd1ec  .dockerignore
-940c8a8b0e12ae48e7a58533fa514a66cf1515c8eb5fa7a8fd14c493638d87d4  Dockerfile
-f7af2ee379aac763de5399cf7ec0aa75e611112c0670dc17de503c788c5a463c  README.md
+b915310998c760be1e6cc1341c22c0b33ba2eece36e6fd511b600826a228b8fa  Dockerfile
+607db9837136483ba2d3a64fd059920c7578435787c2d5d24dd27feacd56a91a  README.md
 ae16f94a60311b352f69ea0cd15902794bdb90bb206d655c85a51b1a876b1b68  docs/architecture.md
 6a55dc509dbe93c7aa1bf026b7ccbd1e195bf1f4f59c005a7d93aa58399dcd4c  LICENSE
+b7dc852c583b9cdecaebfbb4efdc654c8b431552885873afbab7ab0c8a2b0ed5  THIRD_PARTY_NOTICES.md
 ```
 
 Live Gemini and Cloud Run evidence is tracked separately and must not be backfilled with this fixture run.
