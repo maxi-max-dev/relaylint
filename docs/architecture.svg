@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
   <title id="title">RelayLint architecture and trust boundaries</title>
-  <desc id="desc">A FastAPI service on Google Cloud Run runs a four-agent Google ADK workflow backed by Gemini 3.5 Flash, followed by a deterministic fail-closed policy. Inputs are separated so the Blind Receiver sees only the candidate handoff.</desc>
+  <desc id="desc">A FastAPI service targets Google Cloud Run with a four-agent Google ADK workflow backed by Gemini 3.5 Flash, followed by a deterministic fail-closed policy with source-unit coverage and a source-owned severity floor. Inputs are separated so the Blind Receiver sees only the candidate handoff.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#152033"/>
@@ -28,8 +28,8 @@
   <text x="108" y="323" class="sans node-title">Source brief</text>
   <text x="108" y="360" class="mono small">authoritative intent</text>
   <line x1="108" y1="382" x2="352" y2="382" stroke="#A7B0BF" stroke-width="2"/>
-  <text x="108" y="416" class="sans small">Exact quotes anchor</text>
-  <text x="108" y="441" class="sans small">every extracted clause.</text>
+  <text x="108" y="416" class="sans small">Every source unit needs</text>
+  <text x="108" y="441" class="sans small">a sufficient exact quote.</text>
 
   <rect x="80" y="490" width="300" height="170" class="box"/>
   <text x="108" y="535" class="sans node-title">Candidate handoff</text>
@@ -39,8 +39,8 @@
   <text x="108" y="653" class="sans small">agent would receive.</text>
 
   <rect x="430" y="218" width="1410" height="730" rx="0" class="cloud"/>
-  <rect x="452" y="199" width="500" height="43" fill="#F7F8FA"/>
-  <text x="465" y="229" class="mono label" fill="#315CFF">GOOGLE CLOUD RUN · ONE SERVICE</text>
+  <rect x="452" y="199" width="650" height="43" fill="#F7F8FA"/>
+  <text x="465" y="229" class="mono label" fill="#315CFF">GOOGLE CLOUD RUN TARGET · ONE SERVICE</text>
 
   <rect x="480" y="315" width="240" height="280" class="box"/>
   <text x="510" y="363" class="sans node-title">FastAPI</text>
@@ -92,9 +92,10 @@
   <text x="1663" y="360" class="mono small">05</text>
   <text x="1663" y="400" class="sans node-title">Policy</text>
   <line x1="1663" y1="428" x2="1782" y2="428" stroke="#2b8150" stroke-width="2"/>
-  <text x="1663" y="468" class="sans small">Exact quote</text>
-  <text x="1663" y="496" class="sans small">Valid IDs</text>
-  <text x="1663" y="524" class="sans small">Typed schema</text>
+  <text x="1663" y="464" class="sans tiny">Source cover</text>
+  <text x="1663" y="489" class="sans tiny">Severity floor</text>
+  <text x="1663" y="514" class="sans tiny">Exact quote</text>
+  <text x="1663" y="539" class="sans tiny">Valid IDs</text>
   <text x="1663" y="566" class="mono small">PASS / HOLD</text>
 
   <path d="M380 363 H480" class="flow"/>

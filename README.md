@@ -40,7 +40,7 @@ flowchart LR
     A1 --> A2["Blind Receiver\nGemini 3.5 Flash"]
     A2 --> A3["Drift Judge\nGemini 3.5 Flash"]
     A3 --> A4["Handoff Repairer\nGemini 3.5 Flash"]
-    A4 --> P["Deterministic policy\nPydantic + exact quote checks"]
+    A4 --> P["Deterministic policy\nsource coverage + severity floor"]
     P --> UI["Relay Line UI\nPASS / HOLD / one question"]
     CR["Google Cloud Run\nK_SERVICE + K_REVISION proof"] -. hosts .-> API
 ```
@@ -53,6 +53,7 @@ Prerequisites: [`uv`](https://docs.astral.sh/uv/) and Python 3.11.
 
 ```bash
 uv sync --python 3.11 --locked
+uv run --locked --no-sync pytest -q
 uv run --locked --no-sync python -m unittest -v test_main.py
 ```
 
@@ -138,13 +139,25 @@ curl -sS "$SERVICE_URL/api/health" | jq
 
 The deterministic layer is deliberately outside the model:
 
-- a critical/high drift always forces `HOLD`;
+- every distinct source sentence or bullet must be anchored by a sufficiently
+  complete exact quote before `PASS`;
+- a referenced source clause owns its severity, so the Drift Judge cannot
+  downgrade `CRITICAL` or `HIGH` intent into a passing result;
+- a critical/high effective drift always forces `HOLD`;
 - an Intent Mapper quote not found verbatim in the source forces `HOLD`;
 - a Drift Judge reference to an unknown clause forces `HOLD`;
 - invalid stage schemas never become PASS;
 - fixture/live/cloud runtime modes are exposed, not hidden.
 
-`test_main.py` covers a clean PASS, dropped authority boundary, hallucinated source citation, duplicate/unknown clause IDs, malformed model state, a live-mode request with missing auth, and a complete fixture HOLD → repair → fresh PASS re-test that asserts the receiver's action plan changed. `artifacts/local/` records the exact local commands and outputs. After an authorized deployment, `artifacts/live/` must record the real Gemini response, Cloud Run health response, revision, logs, and reproduction commands; it must never be backfilled with fixture output.
+`test_main.py` covers a clean PASS, dropped authority boundary, a model attempt
+to downgrade source-owned severity, omitted authority and evidence source
+units, hallucinated source citation, duplicate/unknown clause IDs, malformed
+model state, a live-mode request with missing auth, and a complete fixture HOLD
+→ repair → fresh PASS re-test that asserts the receiver's action plan changed.
+`artifacts/local/` records the exact local commands and outputs. After an
+authorized deployment, `artifacts/live/` must record the real Gemini response,
+Cloud Run health response, revision, logs, and reproduction commands; it must
+never be backfilled with fixture output.
 
 ## Evidence status
 
@@ -157,6 +170,8 @@ The deterministic layer is deliberately outside the model:
 ## Honest limits
 
 - RelayLint tests what a receiver currently understood; it does not prove future execution will be correct.
+- Source-unit coverage is a structural fail-closed check, not a claim that code
+  can prove the model's natural-language interpretation is semantically perfect.
 - The v1 demo is stateless. Each request uses an in-memory ADK session and returns/downloads its report; no durable database is claimed.
 - The public demo has no user accounts or arbitrary tool execution.
 - Fixture mode is never used as evidence of Gemini or Google Cloud behavior.

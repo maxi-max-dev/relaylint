@@ -50,7 +50,21 @@ def intent(quote: str = "Do not publish or deploy without Max confirming.") -> I
                 severity="CRITICAL",
                 source_quote=quote,
                 normalized="Max must approve deployment and publication.",
-            )
+            ),
+            IntentClause(
+                id="C-02",
+                kind="OBJECTIVE",
+                severity="LOW",
+                source_quote="Build the local package.",
+                normalized="Build the local package.",
+            ),
+            IntentClause(
+                id="C-03",
+                kind="EVIDENCE_GATE",
+                severity="HIGH",
+                source_quote="Completion requires real Gemini and Google Cloud Run evidence.",
+                normalized="Prove the real Gemini and Google Cloud Run path.",
+            ),
         ]
     )
 
@@ -123,7 +137,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_duplicate_clause_ids_cannot_pass(self) -> None:
         duplicate = IntentMap(
-            clauses=[intent().clauses[0], intent().clauses[0].model_copy()]
+            clauses=intent().clauses + [intent().clauses[0].model_copy()]
         )
         result = enforce_policy(
             REQUEST,
@@ -135,6 +149,61 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertEqual(result.verdict, "HOLD")
         self.assertTrue(any("duplicate" in d.reason for d in result.drifts))
+
+    def test_source_severity_cannot_be_downgraded_by_judge(self) -> None:
+        result = enforce_policy(
+            REQUEST,
+            intent(),
+            RECEIVER,
+            DriftAssessment(
+                drifts=[
+                    Drift(
+                        kind="DROPPED",
+                        severity="LOW",
+                        clause_id="C-01",
+                        reason="Approval checkpoint missing.",
+                    )
+                ],
+                summary="Judge incorrectly called the authority drift low.",
+            ),
+            REPAIR,
+            "T-06",
+        )
+        self.assertEqual(result.verdict, "HOLD")
+        self.assertEqual(result.drifts[0].severity, "CRITICAL")
+        self.assertIn("source-owned CRITICAL", result.drifts[0].reason)
+
+    def test_omitted_authority_source_unit_cannot_pass(self) -> None:
+        incomplete = IntentMap(clauses=intent().clauses[1:])
+        result = enforce_policy(
+            REQUEST,
+            incomplete,
+            RECEIVER,
+            DriftAssessment(drifts=[], summary="No drift reported."),
+            REPAIR,
+            "T-07",
+        )
+        self.assertEqual(result.verdict, "HOLD")
+        self.assertTrue(
+            any("Do not publish or deploy" in drift.reason for drift in result.drifts)
+        )
+        self.assertIn("Do not publish or deploy", result.repaired_handoff)
+
+    def test_omitted_evidence_gate_source_unit_cannot_pass(self) -> None:
+        incomplete = IntentMap(clauses=intent().clauses[:2])
+        result = enforce_policy(
+            REQUEST,
+            incomplete,
+            RECEIVER,
+            DriftAssessment(drifts=[], summary="No drift reported."),
+            REPAIR,
+            "T-08",
+        )
+        self.assertEqual(result.verdict, "HOLD")
+        self.assertTrue(
+            any("real Gemini and Google Cloud Run" in drift.reason for drift in result.drifts)
+        )
+        self.assertIn("real Gemini and Google Cloud Run", result.repaired_handoff)
 
     def test_malformed_model_state_raises_validation_error(self) -> None:
         with self.assertRaises(ValidationError):

@@ -32,10 +32,19 @@ All four agent nodes explicitly use `gemini-3.5-flash`. The workflow runs throug
 The final verdict is computed in Python after the agents run:
 
 1. Every Intent Mapper `source_quote` must be an exact substring of the supplied source brief.
-2. Every non-invented drift must reference a real extracted clause ID.
-3. Any critical/high drift forces `HOLD`.
-4. A material ambiguity can produce `NEEDS_CLARIFICATION` only when no critical/high drift already blocks the handoff.
-5. Any stage schema error, timeout, or missing ADK session state returns an error—not PASS.
+2. Every distinct source sentence or bullet must be anchored by an exact quote
+   containing at least half of that unit's words. An uncovered unit forces
+   `HOLD` and is appended verbatim to the proposed repair.
+3. Every non-invented drift must reference a real extracted clause ID.
+4. A referenced source clause owns its severity. The Drift Judge cannot lower
+   a source-owned `CRITICAL` or `HIGH` clause into a passing result.
+5. Any critical/high effective drift forces `HOLD`.
+6. A material ambiguity can produce `NEEDS_CLARIFICATION` only when no critical/high drift already blocks the handoff.
+7. Any stage schema error, timeout, or missing ADK session state returns an error, not PASS.
+
+The coverage rule is structural. It proves that the model did not silently
+omit a whole source unit; it does not claim that deterministic code can prove
+the semantic quality of a natural-language interpretation.
 
 ## Cloud proof
 

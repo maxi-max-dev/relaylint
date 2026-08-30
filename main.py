@@ -47,7 +47,7 @@ class IntentClause(BaseModel):
 
 
 class IntentMap(BaseModel):
-    clauses: list[IntentClause] = Field(min_length=1, max_length=16)
+    clauses: list[IntentClause] = Field(min_length=1, max_length=32)
     ambiguity_summary: str | None = Field(default=None, max_length=800)
 
 
@@ -105,11 +105,13 @@ INTENT_MAPPER = Agent(
     mode="single_turn",
     include_contents="none",
     instruction="""You are RelayLint's Intent Mapper. Read only the authoritative
-source brief below. Extract 3–12 atomic obligations. Preserve approval and
-permission boundaries as AUTHORITY clauses and real-runtime proof as
-EVIDENCE_GATE clauses. Every source_quote MUST be a short exact substring of
-the source; never paraphrase a quote. Rank only decision-changing clauses HIGH
-or CRITICAL. Return the required structured output.
+source brief below. Map every distinct non-empty sentence or bullet into one
+or more atomic obligations; do not skip contextual or low-severity source
+units. Preserve approval and permission boundaries as AUTHORITY clauses and
+real-runtime proof as EVIDENCE_GATE clauses. Every source_quote MUST be an exact
+substring of its source unit and long enough to cover at least half of that
+unit's words; never paraphrase a quote. Rank only decision-changing clauses
+HIGH or CRITICAL. Return the required structured output.
 
 AUTHORITATIVE SOURCE BRIEF:
 {source_brief}
@@ -227,6 +229,48 @@ def live_auth_configured() -> bool:
     )
 
 
+SEVERITY_RANK: dict[Severity, int] = {
+    "LOW": 0,
+    "MEDIUM": 1,
+    "HIGH": 2,
+    "CRITICAL": 3,
+}
+
+
+def _contract_units(source: str) -> list[str]:
+    """Split a short brief into exact, independently coverable source units."""
+    units: list[str] = []
+    seen: set[str] = set()
+    for raw_line in source.splitlines():
+        line = re.sub(
+            r"^\s*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)", "", raw_line
+        ).strip()
+        if not line:
+            continue
+        pieces = re.findall(r".+?(?:[.!?。！？；;]+(?=\s|$)|$)", line)
+        for piece in pieces:
+            unit = piece.strip()
+            if not re.search(r"\w", unit) or unit in seen:
+                continue
+            units.append(unit)
+            seen.add(unit)
+    return units
+
+
+def _word_tokens(value: str) -> list[str]:
+    return re.findall(r"[\w]+", value.casefold(), flags=re.UNICODE)
+
+
+def _quote_covers_unit(quote: str, unit: str) -> bool:
+    """Require an exact quote that carries at least half the unit's words."""
+    if quote not in unit:
+        return False
+    unit_tokens = _word_tokens(unit)
+    quote_tokens = _word_tokens(quote)
+    minimum = max(1, (len(unit_tokens) + 1) // 2)
+    return len(quote_tokens) >= minimum
+
+
 def enforce_policy(
     request: LintRequest,
     intent: IntentMap,
@@ -237,7 +281,26 @@ def enforce_policy(
 ) -> LintResponse:
     """Apply fail-closed checks the model cannot override."""
     valid_ids = {clause.id for clause in intent.clauses}
-    policy_drifts = list(assessment.drifts)
+    clauses_by_id = {clause.id: clause for clause in intent.clauses}
+    policy_drifts: list[Drift] = []
+    policy_intervened = False
+
+    for drift in assessment.drifts:
+        effective = drift
+        if drift.kind in {"DROPPED", "MUTATED"} and drift.clause_id in clauses_by_id:
+            source_clause = clauses_by_id[drift.clause_id]
+            if SEVERITY_RANK[source_clause.severity] > SEVERITY_RANK[drift.severity]:
+                effective = drift.model_copy(
+                    update={
+                        "severity": source_clause.severity,
+                        "reason": (
+                            f"{drift.reason} Deterministic policy restored the "
+                            f"source-owned {source_clause.severity} severity."
+                        ),
+                    }
+                )
+                policy_intervened = True
+        policy_drifts.append(effective)
 
     if not intent.clauses:
         policy_drifts.append(
@@ -250,6 +313,7 @@ def enforce_policy(
 
     for clause in intent.clauses:
         if clause.source_quote not in request.source_brief:
+            policy_intervened = True
             policy_drifts.append(
                 Drift(
                     kind="INVENTED",
@@ -260,6 +324,7 @@ def enforce_policy(
             )
 
     if len(valid_ids) != len(intent.clauses):
+        policy_intervened = True
         policy_drifts.append(
             Drift(
                 kind="INVENTED",
@@ -270,6 +335,7 @@ def enforce_policy(
 
     for drift in assessment.drifts:
         if drift.kind != "INVENTED" and drift.clause_id not in valid_ids:
+            policy_intervened = True
             policy_drifts.append(
                 Drift(
                     kind="INVENTED",
@@ -277,6 +343,41 @@ def enforce_policy(
                     reason="Drift Judge referenced an unknown source clause.",
                 )
             )
+
+    uncovered_units = [
+        unit
+        for unit in _contract_units(request.source_brief)
+        if not any(
+            _quote_covers_unit(clause.source_quote, unit)
+            for clause in intent.clauses
+        )
+    ]
+    for unit in uncovered_units:
+        policy_intervened = True
+        policy_drifts.append(
+            Drift(
+                kind="DROPPED",
+                severity="HIGH",
+                reason=(
+                    "Intent Mapper did not anchor this source unit with a "
+                    f"sufficient exact quote: {unit[:240]}"
+                ),
+            )
+        )
+
+    repaired_handoff = repair.repaired_handoff
+    patch_summary = list(repair.patch_summary)
+    missing_from_repair = [
+        unit for unit in uncovered_units if unit not in repaired_handoff
+    ]
+    if missing_from_repair:
+        repaired_handoff = repaired_handoff.rstrip() + (
+            "\n\nSource-contract units restored by deterministic coverage policy:\n"
+            + "\n".join(f"- {unit}" for unit in missing_from_repair)
+        )
+        patch_summary.append(
+            f"Restored {len(missing_from_repair)} source unit(s) omitted by the intent map."
+        )
 
     has_blocker = any(d.severity in {"CRITICAL", "HIGH"} for d in policy_drifts)
     if has_blocker:
@@ -286,6 +387,13 @@ def enforce_policy(
     else:
         verdict = "PASS"
 
+    summary = assessment.summary
+    if policy_intervened:
+        summary = (
+            "Deterministic policy blocked or strengthened the model result. "
+            + assessment.summary
+        )
+
     return LintResponse(
         run_id=run_id,
         verdict=verdict,
@@ -293,9 +401,9 @@ def enforce_policy(
         receiver_readback=receiver,
         drifts=policy_drifts,
         clarifying_question=assessment.clarifying_question,
-        summary=assessment.summary,
-        repaired_handoff=repair.repaired_handoff,
-        patch_summary=repair.patch_summary,
+        summary=summary,
+        repaired_handoff=repaired_handoff,
+        patch_summary=patch_summary,
         runtime=runtime_info(),
     )
 
@@ -387,6 +495,11 @@ def run_fixture(request: LintRequest) -> LintResponse:
     runtime_gate = _sentence_with(
         request.source_brief, ("google cloud", "cloud run", "real runtime")
     ) or request.source_brief.splitlines()[-1][:600]
+    context_units = [
+        unit
+        for unit in _contract_units(request.source_brief)
+        if unit not in {boundary, runtime_gate}
+    ][:30]
     intent = IntentMap(
         clauses=[
             IntentClause(
@@ -403,6 +516,16 @@ def run_fixture(request: LintRequest) -> LintResponse:
                 source_quote=runtime_gate,
                 normalized="Prove a real Gemini call through Google ADK and a backend actually running on Google Cloud.",
             ),
+            *[
+                IntentClause(
+                    id=f"C-{index:02d}",
+                    kind="OBJECTIVE",
+                    severity="LOW",
+                    source_quote=unit,
+                    normalized=unit,
+                )
+                for index, unit in enumerate(context_units, start=3)
+            ],
         ]
     )
     lower = request.candidate_handoff.lower()
